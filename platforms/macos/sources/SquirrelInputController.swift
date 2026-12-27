@@ -28,6 +28,10 @@ final class SquirrelInputController: IMKInputController {
   private var chordTimer: Timer?
   private var chordDuration: TimeInterval = 0
   private var currentApp: String = ""
+  private var sharesGlobalAscii = true
+  private var appConfigRevision = -1
+  private var appOptionValues: [String: Bool] = [:]
+  private var priorAppOptionValues: [String: Bool] = [:]
 
   // swiftlint:disable:next cyclomatic_complexity
   override func handle(_ event: NSEvent!, client sender: Any!) -> Bool {
@@ -50,6 +54,9 @@ final class SquirrelInputController: IMKInputController {
       currentApp = app
       updateAppOptions()
     }
+    let owner = NSApp.squirrelAppDelegate
+    if appConfigRevision != owner.appearanceRevision { updateAppOptions() }
+    owner.focus(session, sharesAscii: sharesGlobalAscii)
 
     switch event.type {
     case .flagsChanged:
@@ -190,7 +197,14 @@ final class SquirrelInputController: IMKInputController {
       lastModifiers.remove(.capsLock)
     }
     preedit = ""
-    if session != 0 {
+    if session != 0 && rimeAPI.find_session(session) {
+      if let app = client?.bundleIdentifier(), currentApp != app {
+        currentApp = app
+        updateAppOptions()
+      }
+      let owner = NSApp.squirrelAppDelegate
+      if appConfigRevision != owner.appearanceRevision { updateAppOptions() }
+      owner.focus(session, sharesAscii: sharesGlobalAscii)
       let state = rimeAPI.get_option(session, "ascii_mode")
       let label = rimeAPI.get_state_label_abbreviated(session, "ascii_mode", state, true).asString
       NSApp.squirrelAppDelegate.updateStatusIcon(asciiMode: state, schemaLabel: label)
@@ -204,6 +218,7 @@ final class SquirrelInputController: IMKInputController {
   }
 
   override func deactivateServer(_ sender: Any!) {
+    NSApp.squirrelAppDelegate.endFocus(session)
     hidePalettes()
     commitComposition(sender)
     client = nil
@@ -356,6 +371,8 @@ private extension SquirrelInputController {
     session = rimeAPI.create_session()
     owner.trackSession(session)
     schemaId = ""
+    appOptionValues.removeAll()
+    priorAppOptionValues.removeAll()
 
     if session != 0 {
       updateAppOptions()
@@ -366,13 +383,23 @@ private extension SquirrelInputController {
     if currentApp == "" {
       return
     }
-    if let appOptions = NSApp.squirrelAppDelegate.config?.getAppOptions(currentApp) {
-      for (key, value) in appOptions {
-        print("set app option: \(key) = \(value)")
-        rimeAPI.set_option(session, key, value)
+    let owner = NSApp.squirrelAppDelegate
+    appConfigRevision = owner.appearanceRevision
+    let appOptions = owner.config?.getAppOptions(currentApp) ?? [:]
+    sharesGlobalAscii = appOptions["ascii_mode"] == nil
+    for key in appOptionValues.keys where appOptions[key] == nil {
+      if let prior = priorAppOptionValues.removeValue(forKey: key) {
+        rimeAPI.set_option(session, key, prior)
       }
     }
-    if let reportBundleID = NSApp.squirrelAppDelegate.config?.getBool("unsafe/report_bundleid"), reportBundleID {
+    for (key, value) in appOptions where appOptionValues[key] != value {
+      if priorAppOptionValues[key] == nil {
+        priorAppOptionValues[key] = rimeAPI.get_option(session, key)
+      }
+      rimeAPI.set_option(session, key, value)
+    }
+    appOptionValues = appOptions
+    if owner.config?.getBool("unsafe/report_bundleid") == true {
       currentApp.withCString { name in
         rimeAPI.set_property(session, "client_app", name)
       }
@@ -431,6 +458,17 @@ private extension SquirrelInputController {
       }
       _ = rimeAPI.free_commit(&commitText)
     }
+  }
+
+  func refreshCandidateDisplay(focusedSession: RimeSessionId, sessions: [RimeSessionId]?) {
+    guard client != nil, session == focusedSession, sessions?.contains(session) ?? true,
+          rimeAPI.find_session(session) else { return }
+    let owner = NSApp.squirrelAppDelegate
+    if appConfigRevision != owner.appearanceRevision {
+      updateAppOptions()
+      owner.focus(session, sharesAscii: sharesGlobalAscii)
+    }
+    rimeUpdate(clearReservedComments: false)
   }
 
   // Preserve reserved comment marks when librime requests a UI-only refresh.

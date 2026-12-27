@@ -6,6 +6,21 @@
 #include <rime_api_stdbool.h>
 #include <rime_levers_api.h>
 #include <rime/key_table.h>
+#include "../../../shared/brand/settings-palette.h"
+
+typedef struct {
+#define WANXIANG_COLOR(field, light, dark) unsigned char field;
+  WANXIANG_SETTINGS_PALETTE(WANXIANG_COLOR)
+#undef WANXIANG_COLOR
+} WanxiangSettingsColors;
+
+static inline WanxiangSettingsColors WanxiangGetSettingsColors(bool dark_mode) {
+  WanxiangSettingsColors colors;
+#define WANXIANG_COLOR(field, light, dark) colors.field = dark_mode ? dark : light;
+  WANXIANG_SETTINGS_PALETTE(WANXIANG_COLOR)
+#undef WANXIANG_COLOR
+  return colors;
+}
 
 static inline void WanxiangSetup(RimeApi_stdbool* api, const char* shared_dir,
                                  const char* user_dir, const char* log_dir,

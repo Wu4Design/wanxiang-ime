@@ -17,6 +17,7 @@ final class SquirrelPanel: NSPanel {
   private var maxHeight: CGFloat = 0
 
   private var statusMessage: String = ""
+  private var deferStatusWhileTyping = false
   private var statusTimer: Timer?
 
   private var preedit: String = ""
@@ -104,11 +105,13 @@ final class SquirrelPanel: NSPanel {
       }
       pagingUp = nil
     case .mouseMoved:
+      guard view.currentTheme.hoverHighlight else { break }
       let (index, _, _) = view.click(at: mousePosition())
       if let index = index, cursorIndex != index && index >= 0 && index < candidates.count {
         update(preedit: preedit, selRange: selRange, caretPos: caretPos, candidates: candidates, comments: comments, labels: labels, highlighted: index, page: page, lastPage: lastPage, update: false)
       }
     case .scrollWheel:
+      guard view.currentTheme.pagingOnScroll else { break }
       if event.phase == .began {
         scrollDirection = .zero
       } else if event.phase == .ended || (event.phase == .init(rawValue: 0) && event.momentumPhase != .init(rawValue: 0)) {
@@ -143,6 +146,7 @@ final class SquirrelPanel: NSPanel {
   }
 
   func hide() {
+    statusMessage = ""
     statusTimer?.invalidate()
     statusTimer = nil
     orderOut(nil)
@@ -165,7 +169,7 @@ final class SquirrelPanel: NSPanel {
     cursorIndex = index
 
     if !candidates.isEmpty || !preedit.isEmpty {
-      statusMessage = ""
+      if !deferStatusWhileTyping { statusMessage = "" }
       statusTimer?.invalidate()
       statusTimer = nil
     } else {
@@ -290,7 +294,8 @@ final class SquirrelPanel: NSPanel {
     show()
   }
 
-  func updateStatus(long longMessage: String, short shortMessage: String) {
+  func updateStatus(long longMessage: String, short shortMessage: String, deferWhileTyping: Bool) {
+    deferStatusWhileTyping = deferWhileTyping
     let theme = view.currentTheme
     switch theme.statusMessageType {
     case .mix:
@@ -531,7 +536,7 @@ private extension SquirrelPanel {
     show()
 
     statusTimer?.invalidate()
-    statusTimer = Timer.scheduledTimer(withTimeInterval: SquirrelTheme.showStatusDuration, repeats: false) { _ in
+    statusTimer = Timer.scheduledTimer(withTimeInterval: theme.statusDuration, repeats: false) { _ in
       self.hide()
     }
   }

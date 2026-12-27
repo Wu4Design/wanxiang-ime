@@ -14,6 +14,12 @@ final class SquirrelConfig {
   private var cache: [String: Any] = [:]
   private var config: RimeConfig = .init()
   private var baseConfig: SquirrelConfig?
+  private let previewOverrides: [String: RimePreferences.AppearanceValue]
+
+  init(base: SquirrelConfig? = nil, overrides: [String: RimePreferences.AppearanceValue] = [:]) {
+    baseConfig = base
+    previewOverrides = overrides
+  }
 
   func openBaseConfig() -> Bool {
     close()
@@ -31,6 +37,7 @@ final class SquirrelConfig {
   }
 
   func close() {
+    cache.removeAll()
     if isOpen {
       _ = rimeAPI.config_close(&config)
       baseConfig = nil
@@ -54,6 +61,7 @@ final class SquirrelConfig {
   }
 
   func getBool(_ option: String) -> Bool? {
+    if case .flag(let value) = previewOverrides[option] { return value }
     if let cachedValue = cachedValue(of: Bool.self, forKey: option) {
       return cachedValue
     }
@@ -66,8 +74,9 @@ final class SquirrelConfig {
   }
 
   func getDouble(_ option: String) -> CGFloat? {
+    if case .number(let value) = previewOverrides[option] { return CGFloat(value) }
     if let cachedValue = cachedValue(of: Double.self, forKey: option) {
-      return cachedValue
+      return CGFloat(cachedValue)
     }
     var value: Double = 0
     if isOpen && rimeAPI.config_get_double(&config, option, &value) {
@@ -78,6 +87,7 @@ final class SquirrelConfig {
   }
 
   func getString(_ option: String) -> String? {
+    if case .text(let value) = previewOverrides[option] { return value }
     if let cachedValue = cachedValue(of: String.self, forKey: option) {
       return cachedValue
     }
@@ -107,16 +117,28 @@ final class SquirrelConfig {
     while rimeAPI.config_next(&keys) {
       guard let raw = keys.key else { continue }
       let id = String(cString: raw)
+      guard has(section: "preset_color_schemes/\(id)") else { continue }
       result.append(Scheme(id: id, name: getString("preset_color_schemes/\(id)/name") ?? id))
     }
     return result
+  }
+
+  func applicationIDs() -> [String] {
+    var iterator = RimeConfigIterator()
+    guard isOpen, rimeAPI.config_begin_map(&iterator, &config, "app_options") else { return [] }
+    defer { rimeAPI.config_end(&iterator) }
+    var ids: [String] = []
+    while rimeAPI.config_next(&iterator) {
+      if let key = iterator.key { ids.append(String(cString: key)) }
+    }
+    return ids
   }
 
   func getAppOptions(_ appName: String) -> [String: Bool] {
     let rootKey = "app_options/\(appName)"
     var appOptions = [String: Bool]()
     var iterator = RimeConfigIterator()
-    _ = rimeAPI.config_begin_map(&iterator, &config, rootKey)
+    guard isOpen, rimeAPI.config_begin_map(&iterator, &config, rootKey) else { return [:] }
     while rimeAPI.config_next(&iterator) {
       if let key = iterator.key, let path = iterator.path, let value = getBool(String(cString: path)) {
         appOptions[String(cString: key)] = value

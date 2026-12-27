@@ -16,7 +16,11 @@ final class SquirrelApplicationDelegate: NSObject, NSApplicationDelegate {
   let rimeAPI: RimeApi_stdbool = rime_get_api_stdbool().pointee
   var config: SquirrelConfig?
   var panel: SquirrelPanel?
-  var enableNotifications = false
+  private var notificationPolicy = "appropriate"
+  private var globalAscii = false
+  private var sharedAscii: Bool?
+  private(set) var focusedSession: RimeSessionId = 0
+  private var focusedSessionSharesAscii = false
   var showStatusIcon: Bool = true
   var statusItem: NSStatusItem?
   private var settingsWindow: SettingsWindow?
@@ -29,15 +33,46 @@ final class SquirrelApplicationDelegate: NSObject, NSApplicationDelegate {
   }
 
   func forgetSession(_ id: RimeSessionId) {
+    endFocus(id)
     knownSessions.remove(id)
+  }
+
+  func focus(_ session: RimeSessionId, sharesAscii: Bool) {
+    guard session != 0 else { return }
+    if focusedSession == session {
+      guard sharesAscii != focusedSessionSharesAscii else { return }
+    } else {
+      endFocus(focusedSession)
+      focusedSession = session
+    }
+    focusedSessionSharesAscii = sharesAscii
+    if globalAscii, sharesAscii, let sharedAscii {
+      rimeAPI.set_option(session, "ascii_mode", sharedAscii)
+    }
+  }
+
+  func endFocus(_ session: RimeSessionId) {
+    guard session != 0, session == focusedSession else { return }
+    if globalAscii && focusedSessionSharesAscii && rimeAPI.find_session(session) {
+      sharedAscii = rimeAPI.get_option(session, "ascii_mode")
+    }
+    focusedSession = 0
+    focusedSessionSharesAscii = false
+  }
+
+  func refreshCandidateDisplay(sessions: [RimeSessionId]? = nil) {
+    if focusedSession != 0 {
+      panel?.inputController?.refreshCandidateDisplay(focusedSession: focusedSession, sessions: sessions)
+    }
   }
 
   func sessions(for schema: String) -> [RimeSessionId] {
     knownSessions = knownSessions.filter { rimeAPI.find_session($0) }
-    return knownSessions.sorted().filter { id in
-      var current = [CChar](repeating: 0, count: 512)
-      return rimeAPI.get_current_schema(id, &current, current.count) && String(cString: current) == schema
-    }
+    return knownSessions.sorted {
+      if $0 == focusedSession { return $1 != focusedSession }
+      if $1 == focusedSession { return false }
+      return $0 < $1
+    }.filter { RimePreferences.schemaID(of: $0) == schema }
   }
 
   @MainActor @objc func showPreferences() {
@@ -80,6 +115,7 @@ final class SquirrelApplicationDelegate: NSObject, NSApplicationDelegate {
     guard initialized, !rimeAPI.is_maintenance_mode() else { return }
     panel?.hide()
     config?.close()
+    endFocus(focusedSession)
     knownSessions.removeAll()
     rimeAPI.cleanup_all_sessions()
     rimeAPI.release_prewarm()
@@ -166,7 +202,10 @@ final class SquirrelApplicationDelegate: NSObject, NSApplicationDelegate {
       return
     }
 
-    enableNotifications = config!.getString("show_notifications_when") != "never"
+    notificationPolicy = config!.getString("show_notifications_when") ?? "appropriate"
+    let currentGlobalAscii = config!.getBool("global_ascii") ?? false
+    if globalAscii != currentGlobalAscii { sharedAscii = nil }
+    globalAscii = currentGlobalAscii
     showStatusIcon = config!.getBool("status_icon/show") ?? true
     refreshStatusItem()
     if let panel = panel, let config = self.config {
@@ -276,10 +315,10 @@ private func notificationHandler(contextObject: UnsafeMutableRawPointer?, sessio
           let stateLabelLong = delegate.rimeAPI.get_state_label_abbreviated(sessionId, name, state, false)
           return stateLabelLong.asString
         }
-        if optionName == "ascii_mode" {
+        if optionName == "ascii_mode", sessionId == delegate.focusedSession {
           delegate.updateStatusIcon(asciiMode: state, schemaLabel: shortLabel())
         }
-        if delegate.enableNotifications {
+        if delegate.allowsStatus(sessionId) {
           delegate.showStatusMessage(msgTextLong: longLabel(), msgTextShort: shortLabel())
         }
       }
@@ -299,18 +338,21 @@ private func notificationHandler(contextObject: UnsafeMutableRawPointer?, sessio
     return
   }
 
-  if delegate.enableNotifications {
-    if messageType == "schema", let messageValue = messageValue, let schemaName = try? /^[^\/]*\/(.*)$/.firstMatch(in: messageValue)?.output.1 {
-      delegate.showStatusMessage(msgTextLong: String(schemaName), msgTextShort: String(schemaName))
-      return
-    }
+  if messageType == "schema", delegate.allowsStatus(sessionId), let messageValue,
+     let schemaName = try? /^[^\/]*\/(.*)$/.firstMatch(in: messageValue)?.output.1 {
+    delegate.showStatusMessage(msgTextLong: String(schemaName), msgTextShort: String(schemaName))
   }
 }
 
 private extension SquirrelApplicationDelegate {
+  func allowsStatus(_ session: RimeSessionId) -> Bool {
+    guard session == focusedSession, notificationPolicy != "never" else { return false }
+    return notificationPolicy == "always" || (rimeAPI.get_input(session)?.pointee ?? 0) == 0
+  }
+
   func showStatusMessage(msgTextLong: String?, msgTextShort: String?) {
     if !(msgTextLong ?? "").isEmpty || !(msgTextShort ?? "").isEmpty {
-      panel?.updateStatus(long: msgTextLong ?? "", short: msgTextShort ?? "")
+      panel?.updateStatus(long: msgTextLong ?? "", short: msgTextShort ?? "", deferWhileTyping: notificationPolicy == "always")
     }
   }
 

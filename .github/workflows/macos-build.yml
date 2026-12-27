@@ -6,6 +6,8 @@ on:
     paths:
       - 'platforms/macos/**'
       - 'shared/brand/wanxiang.svg'
+      - 'shared/brand/settings-palette.h'
+      - 'platforms/windows/resource/settings-icons/*.svg'
       - 'shared/manifests/macos-upstream.json'
       - 'shared/manifests/wanxiang-scheme.json'
       - 'shared/tools/bundle-wanxiang-scheme.py'
@@ -16,6 +18,8 @@ on:
     paths:
       - 'platforms/macos/**'
       - 'shared/brand/wanxiang.svg'
+      - 'shared/brand/settings-palette.h'
+      - 'platforms/windows/resource/settings-icons/*.svg'
       - 'shared/manifests/macos-upstream.json'
       - 'shared/manifests/wanxiang-scheme.json'
       - 'shared/tools/bundle-wanxiang-scheme.py'

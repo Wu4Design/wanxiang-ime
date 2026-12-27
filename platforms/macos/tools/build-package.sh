@@ -30,6 +30,10 @@ for size in 16 32 128 256 512; do
   rsvg-convert -w "$((size * 2))" -h "$((size * 2))" "$brand" > "$output/Wanxiang.iconset/icon_${size}x${size}@2x.png"
 done
 iconutil -c icns "$output/Wanxiang.iconset" -o "$resources/Wanxiang.icns"
+rsvg-convert -w 64 -h 64 "$brand" > "$resources/SettingsBrand.png"
+for icon in palette sliders keyboard layers folder info chevron-down chevron-right; do
+  rsvg-convert -w 32 -h 32 "$project/../windows/resource/settings-icons/$icon.svg" > "$resources/Settings-$icon.png"
+done
 rsvg-convert -f pdf -w 16 -h 16 "$brand" > "$resources/wanxiang.pdf"
 
 for arch in arm64 x86_64; do

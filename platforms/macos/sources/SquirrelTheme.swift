@@ -10,7 +10,6 @@ import AppKit
 final class SquirrelTheme {
   static let offsetHeight: CGFloat = 5
   static let defaultFontSize: CGFloat = NSFont.systemFontSize
-  static let showStatusDuration: Double = 1.2
   static let defaultFont = NSFont.userFont(ofSize: defaultFontSize)!
 
   enum StatusMessageType: String {
@@ -69,6 +68,9 @@ final class SquirrelTheme {
   private(set) var inlinePreedit = false
   private(set) var inlineCandidate = false
   private(set) var showPaging = false
+  private(set) var hoverHighlight = true
+  private(set) var pagingOnScroll = true
+  private(set) var statusDuration: Double = 1.2
 
   private var fonts = [NSFont]()
   private var labelFonts = [NSFont]()
@@ -214,6 +216,11 @@ final class SquirrelTheme {
     mutualExclusive ?= config.getBool("style/mutual_exclusive")
     memorizeSize ?= config.getBool("style/memorize_size")
     showPaging ?= config.getBool("style/show_paging")
+    hoverHighlight ?= config.getBool("style/hover_highlight")
+    pagingOnScroll ?= config.getBool("style/paging_on_scroll")
+    if let duration = config.getDouble("style/status_message_duration"), duration.isFinite {
+      statusDuration = min(10, max(0.1, Double(duration)))
+    }
 
     statusMessageType ?= .init(rawValue: config.getString("style/status_message_type") ?? "")
     candidateFormat ?= config.getString("style/candidate_format")
@@ -238,8 +245,9 @@ final class SquirrelTheme {
     var preeditFontName = config.getString("style/preedit_font_face")
     var preeditFontSize = config.getDouble("style/preedit_font_point")
 
-    let colorSchemeOption = dark ? "style/color_scheme_dark" : "style/color_scheme"
-    if let colorScheme = config.getString(colorSchemeOption) {
+    let lightScheme = config.getString("style/color_scheme")
+    let darkScheme = config.getString("style/color_scheme_dark").flatMap { $0.isEmpty ? nil : $0 }
+    if let colorScheme = dark ? (darkScheme ?? lightScheme) : lightScheme {
       if colorScheme != "native" {
         native = false
         let prefix = "preset_color_schemes/\(colorScheme)"
@@ -294,6 +302,10 @@ final class SquirrelTheme {
     } else {
       available = false
     }
+
+    if let size = labelFontSize, size <= 0 { labelFontSize = nil }
+    if let size = commentFontSize, size <= 0 { commentFontSize = nil }
+    if let size = preeditFontSize, size <= 0 { preeditFontSize = nil }
 
     fonts = decodeFonts(from: fontName)
     self.fontSize = fontSize

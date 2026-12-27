@@ -71,6 +71,12 @@ enum RimePreferences {
       levers.save_settings(settings)
   }
 
+  static func schemaID(of session: RimeSessionId) -> String? {
+    let rime = api!.pointee
+    var name = [CChar](repeating: 0, count: 512)
+    return rime.get_current_schema(session, &name, name.count - 1) ? String(cString: name) : nil
+  }
+
   static func settings(schema: String, session: RimeSessionId = 0) -> [RuntimeSetting] {
     let rime = api!.pointee
     guard WanxiangHasRuntimeSettings(api) else { return [] }
@@ -91,22 +97,7 @@ enum RimePreferences {
     let result: [RuntimeSetting] = UnsafeBufferPointer(start: groups.list, count: groups.size)
       .compactMap { key in
         guard let key else { return nil }
-        let id = String(cString: key)
-        let labelSize = 2048
-        var label = [CChar](repeating: 0, count: labelSize)
-        var fixed = false
-        var mode = kRimeSettingSingle
-        var choices: UnsafeMutablePointer<RimeSettingValue>?
-        var count = 0
-        guard rime.get_setting_info(schema, id, &label, labelSize, &fixed),
-              rime.get_setting(session, schema, id, &mode, &choices, &count) else { return nil }
-        defer { rime.free_setting_values(choices, count) }
-        let values = UnsafeBufferPointer(start: choices, count: count).compactMap { value -> RuntimeSetting.Choice? in
-          guard let key = value.value else { return nil }
-          return .init(id: String(cString: key), label: String(cString: value.label ?? key),
-                       selected: value.selected)
-        }
-        return RuntimeSetting(id: id, label: String(cString: label), fixed: fixed, mode: mode, choices: values)
+        return readSetting(schema: schema, group: String(cString: key), session: session)
       }
     let priority = ["input_types", "page_size", "aux_types", "fuzzy_types"]
     return result.enumerated().sorted { lhs, rhs in
@@ -116,37 +107,151 @@ enum RimePreferences {
     }.map(\.element)
   }
 
+  private static func readSetting(schema: String, group: String, session: RimeSessionId) -> RuntimeSetting? {
+    let rime = api!.pointee
+    let capacity = 2048
+    var label = [CChar](repeating: 0, count: capacity)
+    var fixed = false
+    var mode = kRimeSettingSingle
+    var choices: UnsafeMutablePointer<RimeSettingValue>?
+    var count = 0
+    guard rime.get_setting_info(schema, group, &label, capacity, &fixed),
+          rime.get_setting(session, schema, group, &mode, &choices, &count) else { return nil }
+    defer { rime.free_setting_values(choices, count) }
+    let values = UnsafeBufferPointer(start: choices, count: count).compactMap { value -> RuntimeSetting.Choice? in
+      guard let key = value.value else { return nil }
+      return .init(id: String(cString: key), label: String(cString: value.label ?? key), selected: value.selected)
+    }
+    return RuntimeSetting(id: group, label: String(cString: label), fixed: fixed, mode: mode, choices: values)
+  }
+
   static func select(schema: String, group: String, values: [String], sessions: [RimeSessionId]) -> Bool {
     guard WanxiangHasRuntimeSettings(api) else { return false }
     let rime = api!.pointee
-    let targets: [RimeSessionId] = sessions.isEmpty ? [0] : sessions
-    return withStrings(values) { items, count in
-      targets.allSatisfy { rime.select_setting($0, schema, group, items.map { UnsafePointer($0) }, count) }
+    guard !rime.is_maintenance_mode(),
+          sessions.allSatisfy({ schemaID(of: $0) == schema }) else { return false }
+
+    func apply(_ session: RimeSessionId, _ selection: [String]) -> Bool {
+      withStrings(selection) { items, count in
+        rime.select_setting(session, schema, group, items.map { UnsafePointer($0) }, count)
+      }
     }
+
+    let targets: [RimeSessionId] = sessions.isEmpty ? [0] : sessions
+    guard targets.count > 1 else { return apply(targets[0], values) }
+    // As on Linux, restore sessions already updated if a later session rejects the change.
+    guard let stored = readSetting(schema: schema, group: group, session: 0)?.selected else { return false }
+    let previous = targets.compactMap { readSetting(schema: schema, group: group, session: $0)?.selected }
+    guard previous.count == targets.count else { return false }
+    for (index, session) in targets.enumerated() {
+      if apply(session, values) { continue }
+      for restored in 0..<index {
+        if !apply(targets[restored], previous[restored]) {
+          NSLog("Could not restore a session setting for %@/%@", schema, group)
+        }
+      }
+      if index > 0 && !apply(0, stored) {
+        NSLog("Could not restore the saved setting for %@/%@", schema, group)
+      }
+      return false
+    }
+    return true
   }
 
-  enum AppearanceValue {
+  enum AppearanceValue: Equatable {
     case text(String)
     case flag(Bool)
-    case size(Int)
+    case number(Double)
+    case unset
   }
 
-  static func saveAppearance(_ changes: [(String, AppearanceValue)]) -> Bool {
-    guard !changes.isEmpty else { return true }
+  enum ThemeChange {
+    case save(CandidateThemeDraft)
+    case remove(String)
+  }
+
+  static func saveAppearance(_ changes: [(String, AppearanceValue)], theme: ThemeChange? = nil) -> Bool {
+    guard !changes.isEmpty || theme != nil else { return true }
     let rime = api!.pointee
-    guard let levers = WanxiangLevers(api)?.pointee,
+    guard !rime.is_maintenance_mode(), let levers = WanxiangLevers(api)?.pointee,
           let settings = levers.custom_settings_init("squirrel", WanxiangApp.id) else { return false }
     defer { levers.custom_settings_destroy(settings) }
-    guard levers.load_settings(settings) || levers.is_first_run(settings) else { return false }
+    let capacity = 8192
+    var path = [CChar](repeating: 0, count: capacity)
+    rime.get_user_data_dir_s(&path, capacity)
+    let directory = String(cString: path)
+    guard !directory.isEmpty else { return false }
+    let file = URL(fileURLWithPath: directory).appendingPathComponent("squirrel.custom.yaml")
+    let exists = FileManager.default.fileExists(atPath: file.path)
+    let previous = try? Data(contentsOf: file)
+    guard (!exists || previous != nil), levers.load_settings(settings) || !exists else { return false }
+
+    if let theme {
+      switch theme {
+      case .save(let draft):
+        guard draft.id.hasPrefix(CandidateThemeDraft.prefix),
+              writeTheme(draft, api: rime, levers: levers, settings: settings) else { return false }
+      case .remove(let id):
+        guard id.hasPrefix(CandidateThemeDraft.prefix),
+              levers.customize_item(settings, "preset_color_schemes/\(id)", nil) else { return false }
+      }
+    }
+
     for (key, value) in changes {
       let changed: Bool
       switch value {
       case .text(let text): changed = levers.customize_string(settings, key, text)
       case .flag(let on): changed = levers.customize_bool(settings, key, on)
-      case .size(let points): changed = levers.customize_int(settings, key, Int32(points))
+      case .number(let number):
+        changed = number.isFinite && levers.customize_double(settings, key, number)
+      case .unset:
+        changed = levers.customize_item(settings, key, nil)
       }
       guard changed else { return false }
     }
-    return levers.save_settings(settings) && rime.deploy_config_file("squirrel.yaml", "config_version")
+    guard levers.save_settings(settings) else { return false }
+    guard let saved = try? Data(contentsOf: file), saved != previous else { return false }
+    if rime.deploy_config_file("squirrel.yaml", "config_version") { return true }
+
+    // Restore only the file just written, in case an external editor has since changed it.
+    if (try? Data(contentsOf: file)) == saved {
+      do {
+        if let previous { try previous.write(to: file, options: .atomic) }
+        else { try FileManager.default.removeItem(at: file) }
+        _ = rime.deploy_config_file("squirrel.yaml", "config_version")
+      } catch {
+        NSLog("Could not restore the previous macOS configuration: %@", String(describing: error))
+      }
+    }
+    return false
+  }
+
+  private static func writeTheme(_ draft: CandidateThemeDraft, api: RimeApi_stdbool,
+                                 levers: RimeLeversApi_stdbool, settings: OpaquePointer) -> Bool {
+    var base = RimeConfig()
+    var theme = RimeConfig()
+    defer {
+      if base.ptr != nil { _ = api.config_close(&base) }
+      if theme.ptr != nil { _ = api.config_close(&theme) }
+    }
+    guard api.config_open("squirrel", &base), api.config_init(&theme) else { return false }
+
+    // Copy untouched preset fields, including fonts and options the color editor does not expose.
+    var iterator = RimeConfigIterator()
+    if api.config_begin_map(&iterator, &base, "preset_color_schemes/\(draft.source)") {
+      defer { api.config_end(&iterator) }
+      while api.config_next(&iterator) {
+        guard let key = iterator.key, let path = iterator.path else { continue }
+        var item = RimeConfig()
+        defer { if item.ptr != nil { _ = api.config_close(&item) } }
+        guard api.config_get_item(&base, path, &item), api.config_set_item(&theme, key, &item) else { return false }
+      }
+    }
+    let name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !name.isEmpty, api.config_set_string(&theme, "name", name) else { return false }
+    for (key, color) in draft.colors {
+      guard case .text(let value) = color, api.config_set_string(&theme, key, value) else { return false }
+    }
+    return levers.customize_item(settings, "preset_color_schemes/\(draft.id)", &theme)
   }
 }
