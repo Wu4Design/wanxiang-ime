@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "minimum_macos": "13.0",
+  "minimum_ios": "15.0",
+  "sources": {
+    "evo": {
+      "repository": "amzxyz/librime-evo",
+      "commit": "5bb56a7d5509acd4cee44732243f335564b35429",
+      "sha256_tarball": "3e6330677b18781474cf28966b0acbe3a2a1535fe03b090cb959bdcb4c655eb9"
+    },
+    "lua": {
+      "repository": "amzxyz/librime-evo-lua",
+      "commit": "a7d42f48b23ba86ae741e7bfec2bdbc834f95d48",
+      "sha256_tarball": "c4343c31da2888855925d2ee184eeeb7a9a12ef6b1f086d4cf1daf22f49aed78"
+    },
+    "luajit": {
+      "repository": "LuaJIT/LuaJIT",
+      "commit": "14d8a7a27dc8c626ab9e7c7e9e50b6df6def4f03",
+      "sha256_tarball": "daf57ed14e863e70ca202909a4ec4c2fda8e271e6c9dd00c502242ebc4ccbe79"
+    },
+    "octagram": {
+      "repository": "amzxyz/librime-evo-octagram",
+      "commit": "92ecea510ddf80db8aa12ccf667edaef7e10ffe3",
+      "sha256_tarball": "1ed254e566064ca98124aac1c128c6a0ba12da0ff78b9f52b360ac6709dabca6"
+    },
+    "scheme": {
+      "repository": "amzxyz/rime-wanxiang",
+      "commit": "300f5a006f8dbf678785f174e1726cc768cf1866",
+      "sha256_tarball": "1aff55d61cfb3afa7f057889e3b09bd2870330cd801d2b05f988086ff4e37530",
+      "branch": "rime-wanxiang-for-librime-evo"
+    }
+  },
+  "dependencies": {
+    "leveldb": {
+      "repository": "google/leveldb",
+      "path": "deps/leveldb",
+      "commit": "bb74ef739973a70ca9f0d90788a1da89b788c0ad"
+    },
+    "marisa-trie": {
+      "repository": "s-yata/marisa-trie",
+      "path": "deps/marisa-trie",
+      "commit": "3e87d53b78e15f2f43783d5e376561a8c9722051"
+    },
+    "yaml-cpp": {
+      "repository": "jbeder/yaml-cpp",
+      "path": "deps/yaml-cpp",
+      "commit": "56e3bb550c91fd7005566f19c079cb7a503223cf"
+    }
+  },
+  "boost": {
+    "url": "https://github.com/boostorg/boost/releases/download/boost-1.92.0/boost-1.92.0-cmake.tar.xz",
+    "sha256": "9bed76128d4e46755dbe818487788c6fceb6f72b378f4daa49b7e1e600d9088d"
+  },
+  "model": {
+    "filename": "wanxiang-lts-zh-hans.dlm",
+    "magic": "Rime::EvoGrammar/2",
+    "urls": [
+      "https://cnb.cool/amzxyz/rime-wanxiang/-/releases/download/model/wanxiang-lts-zh-hans.dlm",
+      "https://github.com/amzxyz/rime-wanxiang-data/releases/download/LTS/wanxiang-lts-zh-hans.dlm"
+    ],
+    "minimum_bytes": 16777216
+  }
+}

@@ -1,0 +1,10 @@
+#!/bin/sh
+# Runs as root during .pkg install into /Library/Input Methods.
+pkill -x Wanxiang 2>/dev/null || true
+
+# Register input source in the currently logged-in user's TIS database when possible.
+console_user=$(stat -f "%Su" /dev/console 2>/dev/null || true)
+if [ -n "$console_user" ] && [ "$console_user" != "root" ] && [ -x "/Library/Input Methods/Wanxiang.app/Contents/MacOS/Wanxiang" ]; then
+    sudo -u "$console_user" "/Library/Input Methods/Wanxiang.app/Contents/MacOS/Wanxiang" --register-input-source || true
+fi
+exit 0

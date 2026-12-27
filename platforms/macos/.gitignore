@@ -1,0 +1,6 @@
+/build/
+/dist/
+/WanxiangMac.xcodeproj/
+/WanxiangMac.xcodegen.json
+*.xcuserstate
+xcuserdata/

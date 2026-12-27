@@ -11,10 +11,12 @@
 | Android | Android 11 及以上 | arm64-v8a、x86_64 | [Android](platforms/android/) |
 | Windows | Windows 10 / 11 | x86、x64 | [Windows](platforms/windows/) |
 | Linux | Fcitx5 5.1.22 及以上 | x86_64（CI 测试包） | [Linux](platforms/linux/) |
+| macOS | macOS 13 及以上 | arm64、x86_64（CI 测试包 `.pkg`/`.zip`） | [macOS](platforms/macos/) |
+| iOS | iOS 15 及以上 | arm64（CI 构建测试包；真机安装需自行签名） | [iOS](platforms/ios/) |
 
-各平台使用 [version.txt](version.txt) 管理版本号。Android 和 Windows 统一发布正式版，Linux 安装包由 CI 生成。
+各平台使用 [version.txt](version.txt) 管理版本号。Android 和 Windows 统一发布正式版，Linux、macOS 和 iOS 安装包由 CI 生成（macOS/iOS 尚未接入正式发布 Release，需先在对应 CI 完成签名与验证）。
 
-方案可以用 `rime_api.get_distribution_code_name()` 区分前端。Android 上报 `wanxiang-ime-android`，Windows 上报 `wanxiang-ime-windows`，Linux 上报 `wanxiang-ime-linux`。旧版分别上报 `wanxiang.pinyin.ime` 和 `wanxiang-ime`。新平台统一使用 `wanxiang-ime-<平台小写名>`，应用包名和用户目录保持独立。
+方案可以用 `rime_api.get_distribution_code_name()` 区分前端。Android 上报 `wanxiang-ime-android`，Windows 上报 `wanxiang-ime-windows`，Linux 上报 `wanxiang-ime-linux`，macOS 上报 `wanxiang-ime-macos`，iOS 上报 `wanxiang-ime-ios`。旧版分别上报 `wanxiang.pinyin.ime` 和 `wanxiang-ime`。新平台统一使用 `wanxiang-ime-<平台小写名>`，应用包名和用户目录保持独立。
 
 - [正式版下载](https://github.com/amzxyz/wanxiang-ime/releases)
 - [开发测试版](https://github.com/amzxyz/wanxiang-ime/actions)

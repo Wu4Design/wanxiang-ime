@@ -1,0 +1,6 @@
+/build/
+/dist/
+/WanxiangIOS.xcodeproj/
+/WanxiangIOS.xcodegen.json
+*.xcuserstate
+xcuserdata/

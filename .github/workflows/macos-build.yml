@@ -1,0 +1,87 @@
+name: "开发测试｜macOS 原生安装包（EVO）"
+
+on:
+  push:
+    branches-ignore: [wanxiang]
+    paths:
+      - 'platforms/macos/**'
+      - 'platforms/apple/**'
+      - 'shared/apple/**'
+      - 'shared/manifests/apple-evo-sources.json'
+      - 'shared/manifests/wanxiang-scheme.json'
+      - 'shared/tools/bundle-wanxiang-scheme.py'
+      - '.github/workflows/macos-build.yml'
+  pull_request:
+    paths:
+      - 'platforms/macos/**'
+      - 'platforms/apple/**'
+      - 'shared/apple/**'
+      - 'shared/manifests/apple-evo-sources.json'
+      - 'shared/tools/bundle-wanxiang-scheme.py'
+      - '.github/workflows/macos-build.yml'
+  workflow_dispatch:
+    inputs:
+      run_tests:
+        description: 'Run macOS XCTest deployment and typing smoke tests'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wanxiang-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: macOS universal (arm64 + x86_64)
+    runs-on: macos-26
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      CMAKE_BUILD_PARALLEL_LEVEL: '4'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install build tools
+        run: brew install cmake ninja xcodegen
+
+      - name: Run offline Apple build and project spec tests
+        run: |
+          python3 platforms/apple/scripts/test_apple_build.py
+          python3 -m unittest discover -s shared/tools -p 'test_bundle_wanxiang_scheme.py'
+
+      - name: Build EVO SDK, Wanxiang.app and run XCTest
+        env:
+          RUN_TESTS: ${{ github.event_name != 'workflow_dispatch' || inputs.run_tests }}
+        run: bash platforms/macos/scripts/build_app.sh
+
+      - name: Package .pkg and .zip
+        run: bash platforms/macos/scripts/package_pkg.sh
+
+      - name: Verify package layout
+        run: |
+          version=$(tr -d '\r\n' < version.txt)
+          pkgutil --expand-full "platforms/macos/dist/wanxiang-macos-$version.pkg" "$RUNNER_TEMP/wanxiang-pkg-expanded"
+          test -d "$RUNNER_TEMP/wanxiang-pkg-expanded/Payload/Wanxiang.app"
+          test -x "$RUNNER_TEMP/wanxiang-pkg-expanded/Payload/Wanxiang.app/Contents/MacOS/Wanxiang"
+          file "$RUNNER_TEMP/wanxiang-pkg-expanded/Payload/Wanxiang.app/Contents/MacOS/Wanxiang"
+
+      - name: Upload macOS artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: wanxiang-macos-universal
+          path: |
+            platforms/macos/dist/*.pkg
+            platforms/macos/dist/*.zip
+            platforms/macos/dist/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0

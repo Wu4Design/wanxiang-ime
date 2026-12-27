@@ -1,0 +1,92 @@
+name: "开发测试｜iOS 键盘与宿主 App（EVO）"
+
+on:
+  push:
+    branches-ignore: [wanxiang]
+    paths:
+      - 'platforms/ios/**'
+      - 'platforms/apple/**'
+      - 'shared/apple/**'
+      - 'shared/manifests/apple-evo-sources.json'
+      - 'shared/manifests/wanxiang-scheme.json'
+      - 'shared/tools/bundle-wanxiang-scheme.py'
+      - '.github/workflows/ios-build.yml'
+  pull_request:
+    paths:
+      - 'platforms/ios/**'
+      - 'platforms/apple/**'
+      - 'shared/apple/**'
+      - 'shared/manifests/apple-evo-sources.json'
+      - 'shared/tools/bundle-wanxiang-scheme.py'
+      - '.github/workflows/ios-build.yml'
+  workflow_dispatch:
+    inputs:
+      run_tests:
+        description: 'Run iOS Simulator deployment and typing tests'
+        type: boolean
+        default: true
+      bundle_prefix:
+        description: 'Bundle ID prefix (your own reverse-domain for custom signing)'
+        type: string
+        default: 'im.wanxiang.ime.ios'
+      app_group:
+        description: 'App Group identifier'
+        type: string
+        default: 'group.im.wanxiang.ime.ios'
+      open_access:
+        description: 'Set RequestsOpenAccess=true (keyboard Full Access prompt)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wanxiang-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: iOS arm64 device + simulator tests
+    runs-on: macos-26
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      CMAKE_BUILD_PARALLEL_LEVEL: '4'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install build tools
+        run: brew install cmake ninja xcodegen
+
+      - name: Run offline Apple build and project spec tests
+        run: |
+          python3 platforms/apple/scripts/test_apple_build.py
+          python3 -m unittest discover -s shared/tools -p 'test_bundle_wanxiang_scheme.py'
+
+      - name: Build static XCFramework, run simulator tests and build device app
+        env:
+          RUN_TESTS: ${{ github.event_name != 'workflow_dispatch' || inputs.run_tests }}
+          BUILD_DEVICE: '1'
+          BUNDLE_PREFIX: ${{ inputs.bundle_prefix || 'im.wanxiang.ime.ios' }}
+          APP_GROUP: ${{ inputs.app_group || 'group.im.wanxiang.ime.ios' }}
+          OPEN_ACCESS: ${{ (github.event_name == 'workflow_dispatch' && inputs.open_access) && '1' || '0' }}
+        run: bash platforms/ios/scripts/build_app.sh
+
+      - name: Upload unsigned iOS app bundle and SDK provenance
+        uses: actions/upload-artifact@v7
+        with:
+          name: wanxiang-ios-device-unsigned
+          path: |
+            platforms/ios/dist/Wanxiang-ios-unsigned.zip
+            platforms/ios/build/sdk/WanxiangRime.xcframework/Info.plist
+            platforms/ios/build/stage/rime-scheme-manifest.json
+          if-no-files-found: error
+          compression-level: 0
