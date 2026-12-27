@@ -35,16 +35,25 @@
 
 ## 模型分发
 
-- 模型为 X-ASR 160 ms 中英流式带标点 INT8，固定使用 2026-06-05 发布包。压缩包 133,898,007 字节，SHA-256 为 `8a6fca056e1a342546edd78be4d50274e2c01898e7b8ae8fc336f6410319c399`。
-- 下载先走 [CNB model Release](https://cnb.cool/amzxyz/rime-wanxiang/-/releases/tag/model)，失败时回退到 [sherpa-onnx 官方发布](https://k2-fsa.github.io/sherpa/onnx/x-asr/index.html#streaming-models)。两个来源均用官方原包的大小、校验值和归档结构校验。
-- 识别所需的三个 ONNX 文件和词表安装在应用私有的 `noBackupFilesDir/offline-voice`。安装从临时目录整体提交，取消下载时保留可续传的部分。已安装 480 ms 版的设备需要重新下载。160 ms 版安装成功后清理旧模型。
+在「语音输入 → 离线识别方式」选择模型。**流式（480 ms）**为默认，边说边显示结果。**整段识别**在停录后使用完整音频识别，单次达到 30 秒自动收尾。长按空格和工具栏都使用选中的方式。切换方式从下一次录音生效。
+
+两款模型均为 X-ASR 中英带标点 INT8，按需下载，可同时安装。「离线语音模型」显示选中模型的状态，也用于下载或移除该模型。
+
+| 方式 | 官方包 | 下载体积 |
+| --- | --- | --- |
+| 流式 | `sherpa-onnx-x-asr-480ms-streaming-zipformer-transducer-zh-en-punct-int8-2026-06-05.tar.bz2` | 133,895,136 字节 |
+| 整段 | `sherpa-onnx-x-asr-zipformer-transducer-zh-en-punct-int8-2026-06-03.tar.bz2` | 136,396,739 字节 |
+
+下载优先访问 [CNB model Release](https://cnb.cool/amzxyz/rime-wanxiang/-/releases/tag/model)，失败后回退到 [sherpa-onnx 官方发布](https://k2-fsa.github.io/sherpa/onnx/x-asr/index.html)。两条下载路径都校验官方包大小、SHA-256 与归档内容。
+
+识别所需的三个 ONNX 文件和词表安装在 `noBackupFilesDir/offline-voice` 下的各自目录。已有 480 ms 包符合校验即可复用。只装了旧 160 ms 包的设备需下载选中的模型，成功安装后清理旧 160 ms 包。取消下载后保留对应来源可续传的部分。
 
 ## 运行与验证
 
-录音、PCM 队列和输入框代次校验由现有语音管理器负责。内置识别器在输入法进程内通过 Kotlin 调用 sherpa-onnx 2.0.4，后台串行处理流状态，CPU 推理使用两线程，空闲 60 秒释放识别器。第三方 AIDL 兼容协议见 [ASR 语音接入说明](../ASR_VOICE_INPUT_AIDL_INTEGRATION.md)。
+录音、PCM 队列和输入框代次校验由现有语音管理器负责。内置识别器在输入法进程内通过 Kotlin 调用 sherpa-onnx 2.0.4，CPU 推理使用两线程。后台串行管理识别器和会话，每次只保留一款模型，切换时先释放旧模型，空闲 60 秒释放当前模型。第三方 AIDL 兼容协议见 [ASR 语音接入说明](../ASR_VOICE_INPUT_AIDL_INTEGRATION.md)。
 
 中文数字规则通过 sherpa-onnx 的 `ruleFsts` 加载。用 Pynini 2.1.7 运行 `python tools/build-offline-voice-number-itn.py` 可重新生成应用内的规则文件。用 kaldifst 运行 `python tools/test_offline_voice_number_itn.py` 可验证规则输出。
 
-结束录音后，直接向识别器补 640 ms 静音，供解码器识别句尾。桌面回放官方归档的 `test_wavs/0.wav` 时，补 320 ms 得到「星期」，补 640 ms 得到完整的「星期三」。
+流式识别在结束录音后给编码器补 960 ms 静音，供解码器处理末尾。官方归档的四段录音中，960 ms 补静音均能保留完整句尾。整段识别在录音结束后一次性提交 PCM，再进行解码。两种方式都沿用抬手后的录音收尾和中文数字规则。
 
-设备验证应覆盖首次下载与移除、断网启动、短句在模型就绪前松手、多指松手顺序、触摸取消、切换输入框、静态语音图标与键面文字间距、点按与滑动空格、外接键盘时从工具栏开始和结束录音、中英混读、句尾上屏、连续两轮语音和空闲释放。性能对照记录首字延迟、结束到上屏的延迟及推理前后的进程 PSS。
+设备验证应覆盖两种方式切换、整段达到时长上限、首次下载与移除、断网启动、短句在模型就绪前松手、多指松手顺序、触摸取消、切换输入框、静态语音图标与键面文字间距、点按与滑动空格、外接键盘时从工具栏开始和结束录音、中英混读、句尾上屏、连续两轮语音和空闲释放。性能对照记录首字延迟、结束到上屏的延迟及推理前后的进程 PSS。

@@ -30,8 +30,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
+import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceFragment
 import org.fcitx.fcitx5.android.input.config.UserConfigFiles
+import org.fcitx.fcitx5.android.input.voice.OfflineVoiceMode
 import org.fcitx.fcitx5.android.input.voice.OfflineVoiceModel
 import org.fcitx.fcitx5.android.input.voice.OfflineVoiceModelDialog
 import org.fcitx.fcitx5.android.input.voice.js.JsVoiceSelection
@@ -52,6 +54,9 @@ class KeyboardGroupFragment : ManagedPreferenceFragment(AppPrefs.getInstance().k
 
     private var webEditorBridgePreference: Preference? = null
     private var customKeySoundPreference: Preference? = null
+    private val offlineModeListener = ManagedPreference.OnChangeListener<OfflineVoiceMode> { _, _ ->
+        refreshOfflineVoiceModel()
+    }
 
     private val customKeySoundLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -108,8 +113,13 @@ class KeyboardGroupFragment : ManagedPreferenceFragment(AppPrefs.getInstance().k
         }
 
         if (group == GROUP_VOICE) {
-            addTool(screen, VOICE_SERVICE_KEY, R.string.voice_service_title,
+            val service = addTool(screen, VOICE_SERVICE_KEY, R.string.voice_service_title,
                 R.string.offline_voice_model_title, ::chooseVoiceService)
+            findPreference<Preference>(OfflineVoiceMode.PREFERENCE_KEY)?.let { mode ->
+                val nextOrder = service.order
+                service.order = mode.order
+                mode.order = nextOrder
+            }
             addTool(
                 screen,
                 OFFLINE_VOICE_MODEL_KEY,
@@ -142,7 +152,7 @@ class KeyboardGroupFragment : ManagedPreferenceFragment(AppPrefs.getInstance().k
                 "tool_popup_editor" -> R.drawable.ic_baseline_emoji_symbols_24
                 "tool_web_editor_bridge" -> R.drawable.ic_baseline_code_24
                 "show_voice_input_button", VOICE_SERVICE_KEY -> R.drawable.ic_baseline_keyboard_voice_24
-                OFFLINE_VOICE_MODEL_KEY -> R.drawable.ic_settings_line_database
+                OFFLINE_VOICE_MODEL_KEY, OfflineVoiceMode.PREFERENCE_KEY -> R.drawable.ic_settings_line_database
                 else -> continue
             }
             preference.setSettingsIcon(icon)
@@ -152,6 +162,7 @@ class KeyboardGroupFragment : ManagedPreferenceFragment(AppPrefs.getInstance().k
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         if (group != GROUP_VOICE) return
+        AppPrefs.getInstance().keyboard.offlineVoiceMode.registerOnChangeListener(offlineModeListener)
         val owner = viewLifecycleOwner
         owner.lifecycleScope.launch {
             owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -162,9 +173,19 @@ class KeyboardGroupFragment : ManagedPreferenceFragment(AppPrefs.getInstance().k
         }
     }
 
+    override fun onDestroyView() {
+        if (group == GROUP_VOICE) {
+            AppPrefs.getInstance().keyboard.offlineVoiceMode.unregisterOnChangeListener(offlineModeListener)
+        }
+        super.onDestroyView()
+    }
+
     override fun onResume() {
         super.onResume()
-        if (group == GROUP_VOICE) refreshVoiceService()
+        if (group == GROUP_VOICE) {
+            refreshVoiceService()
+            refreshOfflineVoiceModel()
+        }
         if (group == GROUP_FEEDBACK) {
             customKeySoundPreference?.summary = buildCustomKeySoundSummary()
         }
@@ -214,7 +235,9 @@ class KeyboardGroupFragment : ManagedPreferenceFragment(AppPrefs.getInstance().k
     private fun refreshOfflineVoiceModel(preference: Preference? = findPreference(OFFLINE_VOICE_MODEL_KEY)) {
         preference ?: return
         preference.summary = OfflineVoiceModelDialog.summary(preference.context)
-        preference.isEnabled = OfflineVoiceModel.isUnlocked(preference.context)
+        val unlocked = OfflineVoiceModel.isUnlocked(preference.context)
+        preference.isEnabled = unlocked
+        findPreference<Preference>(OfflineVoiceMode.PREFERENCE_KEY)?.isEnabled = unlocked
     }
 
     private fun addTool(
@@ -389,7 +412,7 @@ class KeyboardGroupFragment : ManagedPreferenceFragment(AppPrefs.getInstance().k
                 "expanded_candidate_style",
                 "expanded_candidate_grid_span_count_portrait",
             ),
-            GROUP_VOICE to setOf("show_voice_input_button"),
+            GROUP_VOICE to setOf("show_voice_input_button", OfflineVoiceMode.PREFERENCE_KEY),
             GROUP_EDITORS to emptySet(),
         )
 

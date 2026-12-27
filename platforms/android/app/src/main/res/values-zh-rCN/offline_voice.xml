@@ -7,6 +7,9 @@
     <string name="offline_voice_name">万象离线语音</string>
     <string name="offline_voice_source">本地识别</string>
     <string name="offline_voice_download_message">下载中英双语模型，约 %1$s。语音在本机识别。</string>
+    <string name="offline_voice_mode_title">离线识别方式</string>
+    <string name="offline_voice_streaming">流式（480 ms）</string>
+    <string name="offline_voice_utterance">整段识别（最长 30 秒）</string>
     <string name="offline_voice_model_title">离线语音模型</string>
     <string name="offline_voice_model_available">下载 · 约 %1$s</string>
     <string name="offline_voice_model_installed">已安装 · 约 %1$s</string>

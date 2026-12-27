@@ -7,6 +7,9 @@
     <string name="offline_voice_name">萬象離線語音</string>
     <string name="offline_voice_source">本機辨識</string>
     <string name="offline_voice_download_message">下載中英雙語模型，約 %1$s。語音在本機辨識。</string>
+    <string name="offline_voice_mode_title">離線辨識方式</string>
+    <string name="offline_voice_streaming">串流（480 ms）</string>
+    <string name="offline_voice_utterance">整段辨識（最長 30 秒）</string>
     <string name="offline_voice_model_title">離線語音模型</string>
     <string name="offline_voice_model_available">下載 · 約 %1$s</string>
     <string name="offline_voice_model_installed">已安裝 · 約 %1$s</string>

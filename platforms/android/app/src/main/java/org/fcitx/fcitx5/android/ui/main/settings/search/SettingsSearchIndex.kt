@@ -15,6 +15,7 @@ import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.BundledWanxiang
 import org.fcitx.fcitx5.android.ui.main.settings.SettingsRoute
 import org.fcitx.fcitx5.android.ui.main.settings.theme.KeyboardFontSettings
+import org.fcitx.fcitx5.android.input.voice.OfflineVoiceMode
 import org.fcitx.fcitx5.android.ui.main.settings.behavior.KeyboardGroupFragment
 import org.fcitx.fcitx5.android.ui.main.settings.behavior.PopupEditorActivity
 import org.fcitx.fcitx5.android.ui.main.settings.group.SettingsGroupSpecs
@@ -396,6 +397,12 @@ object SettingsSearchIndex {
             listOf("voice service", "语音识别", "豆包语音", "腾讯云语音", "千问语音", "tencent", "doubao", "qwen"),
             route = keyboard(VOICE),
             preferenceKey = KeyboardGroupFragment.VOICE_SERVICE_KEY
+        ),
+        SettingsSearchEntry(
+            R.string.offline_voice_mode_title, P_ANDROID + R.string.keyboard_category_voice,
+            listOf("streaming", "non-streaming", "continuous", "流式", "整段", "非流式", "480 ms"),
+            route = keyboard(VOICE),
+            preferenceKey = OfflineVoiceMode.PREFERENCE_KEY
         ),
         SettingsSearchEntry(
             R.string.offline_voice_model_title, P_ANDROID + R.string.keyboard_category_voice,

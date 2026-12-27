@@ -26,6 +26,7 @@ import org.fcitx.fcitx5.android.input.picker.PickerWindow
 import org.fcitx.fcitx5.android.input.picker.SymbolCatalogType
 import org.fcitx.fcitx5.android.input.picker.SymbolPanelStyle
 import org.fcitx.fcitx5.android.input.popup.EmojiModifier
+import org.fcitx.fcitx5.android.input.voice.OfflineVoiceMode
 import org.fcitx.fcitx5.android.utils.DeviceUtil
 import org.fcitx.fcitx5.android.utils.appContext
 import org.fcitx.fcitx5.android.utils.vibrator
@@ -215,6 +216,12 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             "show_voice_input_button",
             false,
             R.string.show_voice_input_button_summary
+        )
+
+        internal val offlineVoiceMode = enumList(
+            R.string.offline_voice_mode_title,
+            OfflineVoiceMode.PREFERENCE_KEY,
+            OfflineVoiceMode.STREAMING,
         )
 
         val expandKeypressArea =

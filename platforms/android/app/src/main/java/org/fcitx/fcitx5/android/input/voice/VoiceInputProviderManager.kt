@@ -71,7 +71,7 @@ object VoiceInputProviderManager {
      *  generation and reload — often recovering a one-off stuck cold start. */
     private const val MAX_BIND_ATTEMPTS = 2
     private const val WARM_CONNECTION_HOLD_MS = 5 * 60 * 1000L
-    // Allow one 160 ms model chunk plus the time to complete a 100 ms capture packet.
+    // Keep the recording open briefly after release to capture the end of speech.
     private const val OFFLINE_HOLD_TAIL_MS = 260L
 
     // Upper bound for draining the in-flight PCM queue before sending endStream.
@@ -387,8 +387,9 @@ object VoiceInputProviderManager {
             return
         }
         val cloud = JsVoiceSelection.selected()
-        if (cloud == null && OfflineVoiceModel.installed(service) == null) {
-            OfflineVoiceModelDialog.show(service)
+        val offlineMode = if (cloud == null) OfflineVoiceModel.selected() else null
+        if (offlineMode != null && OfflineVoiceModel.installed(service, offlineMode) == null) {
+            OfflineVoiceModelDialog.show(service, offlineMode)
             return
         }
         if (VoiceInputPermissionActivity.requestIfNeeded(service)) return
@@ -397,6 +398,7 @@ object VoiceInputProviderManager {
             id = cloud?.id ?: OfflineVoiceInputBackend.ID,
             cloud = cloud,
             holdPress = holdPress,
+            offlineMode = offlineMode,
             onReady = { voiceReadyCallback?.invoke() },
             onPartialResult = {},
             onError = { message ->
@@ -498,6 +500,7 @@ object VoiceInputProviderManager {
         onLevel: (Int) -> Unit = {},
         onFinished: () -> Unit = {},
         onStatus: (String) -> Unit = {},
+        offlineMode: OfflineVoiceMode? = null,
     ) {
         logI("start requested id=$id")
         tlogI("Starting voice input provider: $id")
@@ -556,6 +559,11 @@ object VoiceInputProviderManager {
 
                 override fun onVolumeLevel(rms: Int) {
                     onLevel(rms)
+                }
+
+                override fun onRecordingLimit() {
+                    // The recording already contains a full utterance at the model's limit.
+                    endSelectedVoiceInput(service, cancelled = false)
                 }
 
                 override fun onPartialResult(text: String?) {
@@ -660,7 +668,11 @@ object VoiceInputProviderManager {
             if (cloud == null) onStatus(service.getString(R.string.voice_status_loading))
             if (!callProviderSafely({ callback.onError(VoiceInputIpc.ErrorCodes.UNKNOWN, it) }) {
                     configureProvider(backend, activeSessionConfig)
-                    backend.startSession(callback)
+                    if (backend === OfflineVoiceInputBackend && offlineMode != null) {
+                        OfflineVoiceInputBackend.startSession(offlineMode, callback)
+                    } else {
+                        backend.startSession(callback)
+                    }
                 }) return
             service.lifecycleScope.launch {
                 delay(ACTIVE_READY_TIMEOUT_MS)
@@ -1365,8 +1377,12 @@ object VoiceInputProviderManager {
         }
         finishWatchdogJob?.cancel()
         finishWatchdogJob = service.lifecycleScope.launch {
-            val budget = if (activeProvider is JsVoiceInputProvider) JsVoiceInputProvider.FINISH_WATCHDOG_MS
-                else FINISH_WATCHDOG_MS
+            val budget = when {
+                activeProvider is JsVoiceInputProvider -> JsVoiceInputProvider.FINISH_WATCHDOG_MS
+                activeProvider === OfflineVoiceInputBackend && OfflineVoiceInputBackend.isUtteranceActive ->
+                    OfflineVoiceInputBackend.UTTERANCE_LIMIT_MS
+                else -> FINISH_WATCHDOG_MS
+            }
             delay(budget)
             // A newer session already started, or the provider answered and cleared
             // `finishing` — either way there is nothing to force.

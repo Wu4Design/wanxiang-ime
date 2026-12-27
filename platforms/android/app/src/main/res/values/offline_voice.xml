@@ -7,6 +7,9 @@
     <string name="offline_voice_name">Wanxiang offline voice</string>
     <string name="offline_voice_source">On-device recognition</string>
     <string name="offline_voice_download_message">Download the Chinese–English model (about %1$s). Voice audio stays on this device.</string>
+    <string name="offline_voice_mode_title">Offline recognition mode</string>
+    <string name="offline_voice_streaming">Streaming (480 ms)</string>
+    <string name="offline_voice_utterance">Whole recording (up to 30 seconds)</string>
     <string name="offline_voice_model_title">Offline voice model</string>
     <string name="offline_voice_model_available">Download · about %1$s</string>
     <string name="offline_voice_model_installed">Installed · about %1$s</string>
