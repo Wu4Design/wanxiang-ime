@@ -221,6 +221,41 @@ def patch_lua_plugin(core_dir, platform):
     }
 
 
+def extract_boost_headers(archive, boost_include):
+    """Extract ONLY regular header files under libs/*/include/boost/... (skips links/docs)."""
+    from pathlib import PurePosixPath
+    boost_include = Path(boost_include)
+    if boost_include.exists():
+        shutil.rmtree(boost_include)
+    boost_include.mkdir(parents=True, exist_ok=True)
+    count = 0
+    with tarfile.open(archive, "r:*") as tar:
+        for m in tar.getmembers():
+            if not m.isfile():
+                continue  # never extract symlinks, hardlinks or devices
+            rel = PurePosixPath(m.name)
+            if rel.is_absolute() or ".." in rel.parts or "\\" in m.name:
+                raise ValueError(f"Unsafe path in Boost archive: {m.name}")
+            parts = rel.parts
+            try:
+                inc_idx = next(i for i, part in enumerate(parts)
+                               if part == "include" and i + 1 < len(parts)
+                               and parts[i + 1] == "boost" and "libs" in parts[:i])
+            except StopIteration:
+                continue
+            target_rel = Path(*parts[inc_idx + 1:])  # starts with boost/...
+            target = boost_include / target_rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            src = tar.extractfile(m)
+            if src is None:
+                raise RuntimeError(f"Cannot read member {m.name}")
+            target.write_bytes(src.read())
+            count += 1
+    if count == 0 or not (boost_include / "boost/version.hpp").is_file():
+        raise RuntimeError(f"Boost headers were not assembled (extracted {count} files)")
+    return boost_include
+
+
 def prepare_boost(work_dir, boost_info):
     boost_include = Path(work_dir) / "boost/include"
     if (boost_include / "boost/version.hpp").is_file():
@@ -229,16 +264,7 @@ def prepare_boost(work_dir, boost_info):
     if not archive.is_file() or sha256_file(archive) != boost_info["sha256"]:
         urls = [boost_info["url"], "https://ghproxy.net/" + boost_info["url"]]
         download(urls, archive, boost_info["sha256"])
-    unpacked = Path(work_dir) / "boost-unpacked"
-    if unpacked.exists():
-        shutil.rmtree(unpacked)
-    safe_extract_tar(archive, unpacked)
-    boost_include.parent.mkdir(parents=True, exist_ok=True)
-    for directory in sorted(unpacked.glob("*/libs/**/include/boost")):
-        shutil.copytree(directory, boost_include / "boost", dirs_exist_ok=True)
-    if not (boost_include / "boost/version.hpp").is_file():
-        raise RuntimeError("Boost headers were not assembled")
-    return boost_include
+    return extract_boost_headers(archive, boost_include)
 
 
 def sdk_path(sdk):

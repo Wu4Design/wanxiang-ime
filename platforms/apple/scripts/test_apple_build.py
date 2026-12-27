@@ -61,6 +61,31 @@ def make_fake_lua_core(root):
     return Path(root)
 
 
+class BoostHeaderTests(unittest.TestCase):
+    def test_extracts_only_headers_and_ignores_symlinks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            arc = root / "boost.tar.gz"
+            with tarfile.open(arc, "w:gz") as t:
+                for name, content in [
+                    ("boost-1.92.0/libs/config/include/boost/version.hpp", b"#define BOOST_VERSION 109200"),
+                    ("boost-1.92.0/libs/regex/include/boost/regex.hpp", b"// regex header"),
+                ]:
+                    info = tarfile.TarInfo(name)
+                    info.size = len(content)
+                    t.addfile(info, io.BytesIO(content))
+                doc = tarfile.TarInfo("boost-1.92.0/libs/decimal/doc/modules/ROOT/examples")
+                doc.type = tarfile.SYMTYPE
+                doc.linkname = "../../../../examples"
+                t.addfile(doc)
+            out = root / "include"
+            sdk_builder.extract_boost_headers(arc, out)
+            self.assertTrue((out / "boost/version.hpp").is_file())
+            self.assertTrue((out / "boost/regex.hpp").is_file())
+            self.assertFalse((out.parent / "examples").exists())
+            self.assertTrue(arc.is_file(), "Archive alongside include dir must not be deleted")
+
+
 class ArArchiveTests(unittest.TestCase):
     def _pack_member(self, name, body):
         header = (
