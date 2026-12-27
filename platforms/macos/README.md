@@ -56,7 +56,7 @@ cp -R build/DerivedData/Build/Products/Release/Wanxiang.app /Library/Input\ Meth
 
 ## GitHub Actions 云端验证
 
-仓库工作流 `.github/workflows/macos-build.yml` 在 `macos-26`（Apple Silicon）Runner 上自动执行：
+仓库工作流 `.github/workflows/macos-build.yml` 在 `macos-15`（Xcode 26.3）（Apple Silicon）Runner 上自动执行：
 
 1. 从 `shared/manifests/apple-evo-sources.json` 锁定 commit/SHA256 下载源码，交叉编译 universal 静态合并 EVO 库与依赖（含 `-all_load` 链接探针）。
 2. 暂存并校验 EVO 专用方案，生成 `XcodeGen` 工程并编译 universal `Wanxiang.app`。

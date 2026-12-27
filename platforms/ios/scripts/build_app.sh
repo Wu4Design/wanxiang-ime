@@ -59,19 +59,16 @@ derived="$ios_dir/build/DerivedData"
 if [[ "${RUN_TESTS:-0}" == "1" || "${RUN_TESTS:-0}" == "true" ]]; then
     sim_udid="${SIM_UDID:-}"
     if [[ -z "$sim_udid" ]]; then
-        sim_udid=$(xcrun simctl list -j devices available | python3 -c '
-import sys, json
-data = json.load(sys.stdin)
-def ver_key(rt):
-    tail = rt.rsplit(".iOS-", 1)[-1]
-    return tuple(int(x) if x.isdigit() else 0 for x in tail.split("-"))
-runtimes = sorted(data.get("devices", {}).keys(), key=ver_key)
+        sim_udid=$(xcodebuild -project "$project" -scheme WanxiangIOS -showdestinations \
+        -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO 2>/dev/null \
+        | python3 -c '
+import sys, re
 found = []
-for rt in runtimes:
-    for d in data["devices"][rt]:
-        if d.get("name", "").startswith("iPhone") and d.get("isAvailable", True):
-            found.append(d["udid"])
-if not found: raise SystemExit("No available iPhone simulator found")
+for line in sys.stdin:
+    m = re.search(r"platform:iOS Simulator,.*?\\bid:([0-9A-Fa-f-]{36})\\b.*?name:([^,}]+)", line)
+    if m and "Any iOS Simulator Device" not in m.group(2):
+        found.append(m.group(1))
+if not found: raise SystemExit("No simulator destination found via xcodebuild -showdestinations")
 print(found[-1])
 ')
     fi
