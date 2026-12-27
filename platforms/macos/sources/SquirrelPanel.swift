@@ -145,8 +145,8 @@ final class SquirrelPanel: NSPanel {
     super.sendEvent(event)
   }
 
-  func hide() {
-    statusMessage = ""
+  func hide(discardStatus: Bool = true) {
+    if discardStatus { statusMessage = "" }
     statusTimer?.invalidate()
     statusTimer = nil
     orderOut(nil)

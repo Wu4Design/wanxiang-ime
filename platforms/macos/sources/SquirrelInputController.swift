@@ -224,8 +224,21 @@ final class SquirrelInputController: IMKInputController {
     client = nil
   }
 
-  override func hidePalettes() {
-    NSApp.squirrelAppDelegate.panel?.hide()
+  func refreshCandidateDisplay(focusedSession: RimeSessionId, sessions: [RimeSessionId]?) {
+    guard client != nil, session == focusedSession, sessions?.contains(session) ?? true,
+          rimeAPI.find_session(session) else { return }
+    let owner = NSApp.squirrelAppDelegate
+    if appConfigRevision != owner.appearanceRevision {
+      updateAppOptions()
+      owner.focus(session, sharesAscii: sharesGlobalAscii)
+    }
+    rimeUpdate(clearReservedComments: false)
+  }
+
+  override func hidePalettes() { hidePalettes(discardStatus: true) }
+
+  private func hidePalettes(discardStatus: Bool) {
+    NSApp.squirrelAppDelegate.panel?.hide(discardStatus: discardStatus)
     super.hidePalettes()
   }
 
@@ -387,6 +400,9 @@ private extension SquirrelInputController {
     appConfigRevision = owner.appearanceRevision
     let appOptions = owner.config?.getAppOptions(currentApp) ?? [:]
     sharesGlobalAscii = appOptions["ascii_mode"] == nil
+    if appOptions["no_inline"] != appOptionValues["no_inline"] || appOptions["inline"] != appOptionValues["inline"] {
+      appearanceRevision = -1
+    }
     for key in appOptionValues.keys where appOptions[key] == nil {
       if let prior = priorAppOptionValues.removeValue(forKey: key) {
         rimeAPI.set_option(session, key, prior)
@@ -460,17 +476,6 @@ private extension SquirrelInputController {
     }
   }
 
-  func refreshCandidateDisplay(focusedSession: RimeSessionId, sessions: [RimeSessionId]?) {
-    guard client != nil, session == focusedSession, sessions?.contains(session) ?? true,
-          rimeAPI.find_session(session) else { return }
-    let owner = NSApp.squirrelAppDelegate
-    if appConfigRevision != owner.appearanceRevision {
-      updateAppOptions()
-      owner.focus(session, sharesAscii: sharesGlobalAscii)
-    }
-    rimeUpdate(clearReservedComments: false)
-  }
-
   // Preserve reserved comment marks when librime requests a UI-only refresh.
   func rimeUpdate(clearReservedComments: Bool = true) {
     if clearReservedComments {
@@ -488,8 +493,9 @@ private extension SquirrelInputController {
         schemaId = currentSchema
         owner.loadSettings(for: schemaId)
         if let panel = NSApp.squirrelAppDelegate.panel {
-          inlinePreedit = (panel.inlinePreedit && !rimeAPI.get_option(session, "no_inline")) || rimeAPI.get_option(session, "inline")
-          inlineCandidate = panel.inlineCandidate && !rimeAPI.get_option(session, "no_inline")
+          let allowInline = !rimeAPI.get_option(session, "no_inline")
+          inlinePreedit = allowInline && (panel.inlinePreedit || rimeAPI.get_option(session, "inline"))
+          inlineCandidate = allowInline && panel.inlineCandidate
           rimeAPI.set_option(session, "soft_cursor", !inlinePreedit)
         }
       }
@@ -610,7 +616,7 @@ private extension SquirrelInputController {
 
     client.insertText(string, replacementRange: .empty)
     preedit = ""
-    hidePalettes()
+    hidePalettes(discardStatus: false)
   }
 
   func show(preedit: String, selRange: NSRange, caretPos: Int) {

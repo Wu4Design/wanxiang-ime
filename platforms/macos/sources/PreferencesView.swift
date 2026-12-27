@@ -477,7 +477,7 @@ struct PreferencesView: View {
       if !selected.isEmpty {
         card {
           applicationFlag("初始中英状态", app: selected, option: "ascii_mode", on: "英文", off: "中文")
-          applicationFlag("行内预编辑", app: selected, option: "no_inline", on: "关闭", off: "启用")
+          applicationInline(selected)
           applicationFlag("退出 Vim 插入模式时切换到英文", app: selected, option: "vim_mode")
           applicationFlag("直接上屏前建立标记文本", app: selected, option: "force_marked_text_for_direct_commit")
         }
@@ -492,6 +492,23 @@ struct PreferencesView: View {
     panel.treatsFilePackagesAsDirectories = false
     guard panel.runModal() == .OK, let url = panel.url, let app = Bundle(url: url)?.bundleIdentifier else { return }
     chosenApp = app
+  }
+
+  private func applicationInline(_ app: String) -> some View {
+    Picker("行内预编辑", selection: Binding(
+      get: {
+        if model.frontend.applicationFlag(app, "no_inline") == true { return 0 }
+        return model.frontend.applicationFlag(app, "inline") == true ? 1 : -1
+      },
+      set: { value in
+        model.frontend.setApplicationFlag(value == 0 ? true : nil, app: app, option: "no_inline")
+        model.frontend.setApplicationFlag(value == 1 ? true : nil, app: app, option: "inline")
+      }
+    )) {
+      Text("跟随全局").tag(-1)
+      Text("启用").tag(1)
+      Text("关闭").tag(0)
+    }
   }
 
   private func applicationFlag(_ title: String, app: String, option: String,

@@ -201,6 +201,8 @@ struct CandidateThemeEditor: View {
   }
 
   private func setColor(_ value: Color, for field: ThemeColor) {
-    draft.colors[field.rawValue] = ThemeColor.encode(NSColor(value), in: model.colorSpace(for: draft.source))
+    if let color = ThemeColor.encode(NSColor(value), in: model.colorSpace(for: draft.source)) {
+      draft.colors[field.rawValue] = color
+    }
   }
 }
