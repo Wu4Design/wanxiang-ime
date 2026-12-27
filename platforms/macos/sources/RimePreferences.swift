@@ -25,13 +25,13 @@ enum RimePreferences {
   private static let api = rime_get_api_stdbool()
 
   private static func withStrings(
-    _ values: [String], _ body: (UnsafePointer<UnsafePointer<CChar>?>?, Int) -> Bool
+    _ values: [String], _ body: (UnsafeMutablePointer<UnsafePointer<CChar>?>?, Int) -> Bool
   ) -> Bool {
     let owned = values.map { strdup($0) }
     defer { owned.forEach { free($0) } }
     guard owned.allSatisfy({ $0 != nil }) else { return false }
-    let pointers = owned.map { $0.map { UnsafePointer($0) } }
-    return pointers.withUnsafeBufferPointer { body($0.baseAddress, $0.count) }
+    var pointers = owned.map { $0.map { UnsafePointer($0) } }
+    return pointers.withUnsafeMutableBufferPointer { body($0.baseAddress, $0.count) }
   }
 
   static func schemas() -> (available: [Scheme], enabled: [String], deployed: Set<String>)? {
@@ -121,7 +121,7 @@ enum RimePreferences {
     let rime = api!.pointee
     let targets: [RimeSessionId] = sessions.isEmpty ? [0] : sessions
     return withStrings(values) { items, count in
-      targets.allSatisfy { rime.select_setting($0, schema, group, items, count) }
+      targets.allSatisfy { rime.select_setting($0, schema, group, items.map { UnsafePointer($0) }, count) }
     }
   }
 

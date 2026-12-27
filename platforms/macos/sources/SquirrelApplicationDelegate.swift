@@ -152,6 +152,13 @@ final class SquirrelApplicationDelegate: NSObject, NSApplicationDelegate {
     }
   }
 
+  func shutdownRime() {
+    guard initialized else { return }
+    initialized = false
+    config?.close()
+    rimeAPI.finalize()
+  }
+
   func loadSettings() {
     appearanceRevision &+= 1
     config = SquirrelConfig()
@@ -366,13 +373,6 @@ private extension SquirrelApplicationDelegate {
     } else {
       button.title = asciiMode ? "Ａ" : "中"
     }
-  }
-
-  func shutdownRime() {
-    guard initialized else { return }
-    initialized = false
-    config?.close()
-    rimeAPI.finalize()
   }
 
   func workspaceWillPowerOff(_: Notification) {
