@@ -19,7 +19,7 @@ test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$info")" 
 test "$(/usr/libexec/PlistBuddy -c 'Print TISInputSourceID' "$info")" = org.wanxiang.inputmethod.Wanxiang
 test "$(/usr/libexec/PlistBuddy -c 'Print InputMethodConnectionName' "$info")" = Wanxiang_Connection
 for file in "$app/Contents/MacOS/Wanxiang" "$app"/Contents/Frameworks/*.dylib "$app"/Contents/Frameworks/rime-plugins/*.dylib; do
-  lipo -verify_arch arm64 x86_64 "$file"
+  lipo "$file" -verify_arch arm64 x86_64
   otool -L "$file" | awk '/^[[:space:]]/ { print $1 }' | while IFS= read -r dependency; do
     case "$dependency" in
       /usr/lib/*|/System/Library/*|@rpath/librime.1.dylib|@rpath/librime-*.dylib|@rpath/libswift*.dylib) ;;
