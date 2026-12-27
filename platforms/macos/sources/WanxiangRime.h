@@ -23,7 +23,7 @@ static inline void WanxiangSetup(RimeApi_stdbool* api, const char* shared_dir,
 
 static inline void WanxiangInitialize(RimeApi_stdbool* api) {
   // Load the packaged plugins before deploying and expose the stdbool Levers API.
-  static const char* modules[] = {"default", "plugins", "levers_stdbool", NULL};
+  static const char* modules[] = {"default", "plugins", "deployer", "levers_stdbool", NULL};
   RIME_STRUCT(RimeTraits, traits);
   traits.modules = modules;
   api->initialize(&traits);
