@@ -32,14 +32,16 @@ enum InstallationCheck {
     try expect("你好", for: "nihao", in: session, using: rime)
 
     let groups = RimePreferences.settings(schema: "wanxiang", session: session)
-    try require(groups.contains { $0.id == "input_types" && $0.choices.contains { $0.id == "$zrm" } },
-                "read full pinyin and double pinyin settings")
+    guard let ways = groups.first(where: { $0.id == "input_types" }),
+          let natural = ways.choices.first(where: { $0.label == "自然码" }) else {
+      throw Failure(message: "read input methods; groups: \(groups.map(\.id))")
+    }
     try require(groups.contains { $0.id == "enable_correction" && $0.mode == kRimeSettingBoolean },
                 "read correction toggle")
-    try require(RimePreferences.select(schema: "wanxiang", group: "input_types", values: ["$zrm"], sessions: [session]),
+    try require(RimePreferences.select(schema: "wanxiang", group: "input_types", values: [natural.id], sessions: [session]),
                 "apply Natural Code while the session is live")
     try expect("你好", for: "nihk", in: session, using: rime)
-    try require(RimePreferences.settings(schema: "wanxiang").contains { $0.id == "input_types" && $0.selected == ["$zrm"] },
+    try require(RimePreferences.settings(schema: "wanxiang").contains { $0.id == "input_types" && $0.selected == [natural.id] },
                 "runtime selection persists")
     try require(RimePreferences.saveSchemas(["wanxiang_english", "wanxiang"]), "save scheme order")
     rime.cleanup_all_sessions()
