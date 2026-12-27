@@ -170,12 +170,13 @@ def patch_lua_plugin(core_dir, platform):
     plugin = Path(core_dir) / "plugins/lua"
     cmake_path = plugin / "cmake/LuaJIT.cmake"
     lua_cmake = cmake_path.read_text(encoding="utf-8")
-    lua_cmake = replace_once(
-        lua_cmake,
-        'set(luajit_host_cc "${CMAKE_C_COMPILER}")',
-        'set(luajit_host_cc "${LUAJIT_HOST_CC}")',
-    )
-    cmake_path.write_text(lua_cmake, encoding="utf-8")
+    if platform == "ios":
+        lua_cmake = replace_once(
+            lua_cmake,
+            'set(luajit_host_cc "${CMAKE_C_COMPILER}")',
+            'set(luajit_host_cc "${LUAJIT_HOST_CC}")',
+        )
+        cmake_path.write_text(lua_cmake, encoding="utf-8")
 
     tmpl_path = plugin / "cmake/BuildLuaJIT.cmake.in"
     tmpl = tmpl_path.read_text(encoding="utf-8")
@@ -640,7 +641,7 @@ def main():
     if not args.kind or not args.output:
         parser.error("--kind and --output are required for SDK builds")
     if not args.archs:
-        args.archs = {"macos": "arm64;x86_64", "ios-device": "arm64", "ios-sim": "arm64"}[args.kind]
+        args.archs = {"macos": "arm64;x86_64", "ios-device": "arm64", "ios-sim": "arm64;x86_64"}[args.kind]
     lock = load_lock(args.lock)
     build_slice(args.kind, args, lock)
 

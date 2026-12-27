@@ -151,6 +151,8 @@ class LuaPatchTests(unittest.TestCase):
             self.assertIn("mmacosx-version-min", tmpl)
             self.assertNotIn("TARGET_SYS=iOS", tmpl)
             self.assertIn("LUAJIT_DISABLE_JIT", tmpl)
+            lua_cmake = (core / "plugins/lua/cmake/LuaJIT.cmake").read_text()
+            self.assertIn('set(luajit_host_cc "${CMAKE_C_COMPILER}")', lua_cmake)
 
     def test_anchor_drift_fails_loudly(self):
         with tempfile.TemporaryDirectory() as tmp:

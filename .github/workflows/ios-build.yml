@@ -48,7 +48,7 @@ concurrency:
 jobs:
   build:
     name: iOS arm64 device + simulator tests
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 90
     defaults:
       run:
@@ -63,10 +63,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Select Xcode 26.3
+      - name: Select newest Xcode 26 on runner
         run: |
-          if [[ -d /Applications/Xcode_26.3.app ]]; then
-            sudo xcode-select --switch /Applications/Xcode_26.3.app/Contents/Developer
+          xcode_app=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1 || true)
+          if [[ -n "$xcode_app" ]]; then
+            sudo xcode-select --switch "$xcode_app/Contents/Developer"
           fi
           xcodebuild -version
 
