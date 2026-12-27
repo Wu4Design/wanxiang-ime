@@ -277,6 +277,7 @@ def build_dependency(dep_name, src_dir, prefix, platform, sdk, archs, deployment
         shutil.rmtree(build_dir)
     common = [
         "cmake", "-S", src_dir, "-B", build_dir, "-G", "Ninja",
+        "-DCMAKE_POLICY_VERSION_MINIMUM=3.5",
         f"-DCMAKE_BUILD_TYPE=Release",
         f"-DCMAKE_INSTALL_PREFIX={prefix}",
         "-DCMAKE_INSTALL_LIBDIR=lib",
@@ -513,6 +514,7 @@ def build_slice(kind, args, lock):
     install_dir = work_root / "evo-install" / f"{platform}-{sdk_name}-{'-'.join(archs)}"
     cmake_args = [
         "cmake", "-S", core, "-B", build_dir, "-G", "Ninja",
+        "-DCMAKE_POLICY_VERSION_MINIMUM=3.5",
         "-DCMAKE_BUILD_TYPE=Release",
         "-DCMAKE_POSITION_INDEPENDENT_CODE=ON",
         "-DBUILD_SHARED_LIBS=OFF", "-DBUILD_STATIC=ON",

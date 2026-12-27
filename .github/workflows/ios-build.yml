@@ -71,8 +71,23 @@ jobs:
           fi
           xcodebuild -version
 
-      - name: Install build tools
-        run: brew install cmake ninja xcodegen
+      - name: Install build tools (preinstalled CMake/Ninja + pinned XcodeGen)
+        run: |
+          cmake --version
+          ninja --version
+          curl -fL --retry 3 -o "$RUNNER_TEMP/xcodegen.zip" \
+            https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          rm -rf "$RUNNER_TEMP/xcodegen-unpack"
+          mkdir -p "$RUNNER_TEMP/xcodegen-unpack"
+          unzip -q -o "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/xcodegen-unpack"
+          bin=$(find "$RUNNER_TEMP/xcodegen-unpack" -type f -name xcodegen | head -1)
+          presets=$(find "$RUNNER_TEMP/xcodegen-unpack" -type d -name SettingPresets | head -1)
+          sudo mkdir -p /usr/local/bin /usr/local/share/xcodegen
+          sudo cp "$bin" /usr/local/bin/xcodegen
+          sudo rm -rf /usr/local/share/xcodegen/SettingPresets
+          sudo cp -R "$presets" /usr/local/share/xcodegen/SettingPresets
+          sudo chmod +x /usr/local/bin/xcodegen
+          xcodegen --version
 
       - name: Run offline Apple build and project spec tests
         run: |
