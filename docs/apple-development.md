@@ -400,3 +400,11 @@ bash scripts/export_ipa.sh
 2. 模型下载断点续传：复用 Windows `WeaselDeployer` 的 ETag/Range 校验逻辑做成纯 Foundation 下载器。
 3. 多候选自定义删除/调频/辅码筛选 UI：EVO 内核已提供 `edit_candidate`、`get_code_choices`、`select_code_choice` 等 C API（`WXRimeEngine` 可直接透传扩展），UI 层按需补充。
 4. 等 Apple 两端 CI 稳定通过后，再评估接入 `prepare-unified-release.py` 与 `release.yml` 正式 Release 产物（需先解决 Apple 签名、公证、iOS App Store Connect 上传凭据与许可证展示合规）。
+
+---
+
+## 10. 当前验证状态（2026-12-27）
+
+- **本地离线测试（Windows 开发机执行）**：`python3 platforms/apple/scripts/test_apple_build.py` 13 项全部通过；`shared/tools` 既有测试中不依赖 `jq` 的 32 项全部通过（另外 2 项 `test_sync_release_to_dev` 失败仅因 Windows 本机无 `jq`，与本次改动无关）。
+- **GitHub Actions 云端编译**：已完成多轮真实 Runner 排障并修复了发现的脚本问题（Homebrew 卡死 → 改用镜像预装 CMake/Ninja + 固定版本 XcodeGen；Boost 文档软链接被安全解压拒绝 → 改为仅流式提取头文件；macOS LuaJIT host 编译器变量误替换；iOS 模拟器通用 slice 等）。**截至本文档更新时，云端尚未产出最终绿色构建产物**：修复后的最新一轮任务（提交 `ae8f7a15`）在 `macos-15-intel` 池中排队未接单，此前多轮排障消耗了时间。因此 **macOS / iOS 的 Xcode 编译与 XCTest 尚未经过真实 Mac 编译器的端到端验证**，首次在本地 Mac 运行时请按第 8 节 FAQ 排查编译期报错。
+- 交付内容：本地分支 `feat/macos-ios-evo`、远端 fork 分支 `Wu4Design/wanxiang-ime@feat/macos-ios-evo`、合并补丁 `wanxiang-apple-support.patch`。
