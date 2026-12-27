@@ -168,8 +168,6 @@
     <string name="addon_dir_profile_use_external_path">使用外部路径</string>
     <string name="addon_dir_profile_all_files_permission_required">请先授予“所有文件访问”权限</string>
     <string name="addon_dir_profile_external_dir_invalid">无法使用所选择的目录</string>
-    <string name="addon_dir_profile_storage_permission_required">请先授予存储访问权限</string>
-    <string name="addon_dir_profile_android10_unsupported">Android 10 不支持外部 Rime 目录，请使用应用数据目录。Android 11 及以上可使用此功能。</string>
     <string name="addon_dir_profile_open_failed">无法打开当前 Rime 目录，请检查目录路径和存储访问权限。</string>
     <string name="reset">重置</string>
     <string name="reload_config">重新部署</string>
@@ -538,7 +536,6 @@
     <string name="clear_clp_db_confirm">要清空剪贴板数据库吗？置顶条目和收藏夹也会删除。</string>
     <string name="expand_keypress_area">将按键范围扩展至边缘</string>
     <string name="update_table">更新码表</string>
-    <string name="update_storage_permission_denied">存储权限被拒绝</string>
     <string name="update_invalid_download_url">无效的下载链接。</string>
     <string name="table_dict_replace_message">码表词典 \"%1$s\" 已存在。您可以导入新词典并替换它。</string>
     <string name="_cannot_be_empty">%1$s不能为空</string>

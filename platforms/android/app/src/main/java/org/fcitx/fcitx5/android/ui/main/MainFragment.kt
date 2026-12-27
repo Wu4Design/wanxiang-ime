@@ -34,11 +34,11 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceGroup
 import androidx.preference.PreferenceViewHolder
-import org.fcitx.fcitx5.android.BuildConfig
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.databinding.SettingsHomeRimeActionsBinding
 import org.fcitx.fcitx5.android.ui.common.PaddingPreferenceFragment
 import org.fcitx.fcitx5.android.ui.main.settings.SettingsRoute
+import org.fcitx.fcitx5.android.ui.main.update.UpdateRepository
 import org.fcitx.fcitx5.android.ui.main.settings.behavior.KeyboardGroupFragment
 import org.fcitx.fcitx5.android.ui.main.settings.group.SettingsGroupSpecs
 import org.fcitx.fcitx5.android.ui.main.settings.search.SettingsSearchEntry
@@ -65,6 +65,7 @@ class MainFragment : PaddingPreferenceFragment() {
     /** 常驻列表首项的搜索输入框。 */
     private lateinit var searchPreference: SettingsSearchPreference
     private lateinit var bundledNotice: Preference
+    private lateinit var about: SettingsHomeAboutPreference
     private var bundledIdentity: String? = null
 
     /**
@@ -95,6 +96,18 @@ class MainFragment : PaddingPreferenceFragment() {
         super.onViewCreated(view, savedInstanceState)
         setupSearchBackHandling()
         setupRimeActions(view)
+        val app = requireContext().applicationContext
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                try {
+                    about.showRelease(UpdateRepository.fetchLatestRelease(app))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.w(e, "Unable to check for an Android update")
+                }
+            }
+        }
         val preparing = view.findViewById<View>(R.id.settings_preparing_data)
         val states = viewModel.fcitx.lifecycleState ?: return
         viewLifecycleOwner.lifecycleScope.launch {
@@ -417,11 +430,8 @@ class MainFragment : PaddingPreferenceFragment() {
                     SettingsRoute.Advanced,
                     R.string.settings_group_advanced_summary
                 )
-                addDestinationPreference(
-                    R.string.about,
-                    R.drawable.ic_baseline_info_24,
-                    SettingsRoute.About
-                ).summary = getString(R.string.settings_home_about_version, BuildConfig.VERSION_NAME)
+                about = SettingsHomeAboutPreference(context) { navigateWithAnim(SettingsRoute.About) }
+                addPreference(about)
             }
 
             // 结果分类：仅在有查询时可见，条目在每次查询时重建。

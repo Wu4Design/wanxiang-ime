@@ -5,7 +5,6 @@ import android.os.Looper
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.channels.Channel
 import org.fcitx.fcitx5.android.FcitxApplication
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.common.ipc.IVoiceInputCallback
@@ -26,7 +25,7 @@ import org.robolectric.util.ReflectionHelpers
 import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], application = FcitxApplication::class, shadows = [EditorApplicationShadow::class])
+@Config(sdk = [Config.OLDEST_SDK], application = FcitxApplication::class, shadows = [EditorApplicationShadow::class])
 class VoiceFinishIntegrationTest {
     private class Provider : IVoiceInputProvider.Stub() {
         var ends = 0
@@ -52,10 +51,11 @@ class VoiceFinishIntegrationTest {
     private val fields = listOf("activeProvider", "activeCallback", "activeEditorSession", "sessionGeneration",
         "sessionActive", "voiceSessionTerminalized", "finishing", "floatingFallbackActive",
         "activeAudioFeedQueue", "activeAudioFeedJob", "activeCapture", "finishWatchdogJob",
-        "sessionReady", "preRollActive", "voiceHoldPress", "startedFromToolbar", "offlineHoldTailJob")
+        "sessionReady", "voiceHoldPress", "startedFromToolbar", "offlineHoldTailJob")
     private lateinit var saved: Map<String, Any?>
     private val feed = Job()
-    private val queue = Channel<Any>(2)
+    private val queue = VoicePcmQueue(offline = true)
+    private val packets = queue.startFeed()
     private val original = Provider()
 
     @Before fun setUp() {
@@ -75,14 +75,14 @@ class VoiceFinishIntegrationTest {
         ReflectionHelpers.getField<Job?>(manager, "finishWatchdogJob")?.cancel()
         ReflectionHelpers.getField<Job?>(manager, "offlineHoldTailJob")?.cancel()
         service.lifecycleScope.cancel()
-        feed.cancel(); queue.close()
+        feed.cancel(); queue.discard()
         saved.forEach { (name, value) -> ReflectionHelpers.setField(manager, name, value) }
     }
 
     private fun beginFinish() {
         manager.finish(service)
         shadowOf(Looper.getMainLooper()).idle()
-        assertTrue(queue.isClosedForSend)
+        assertTrue(packets.tryReceive().isClosed)
         assertEquals(0, original.ends)
     }
 
@@ -115,6 +115,20 @@ class VoiceFinishIntegrationTest {
         assertNotNull(ReflectionHelpers.getField<Job?>(manager, "finishWatchdogJob"))
     }
 
+    @Test fun offlineBacklogCanDrainPastTheOldThreeSecondDeadline() {
+        ReflectionHelpers.setField(manager, "activeProvider", OfflineVoiceInputBackend)
+        ReflectionHelpers.setField(manager, "sessionReady", true)
+        val packet = ByteArray(3200)
+        repeat(50) { assertTrue(queue.offer(packet, 0, packet.size, it * 100L)) }
+        manager.finish(service)
+        val looper = shadowOf(Looper.getMainLooper())
+        looper.idleFor(4, TimeUnit.SECONDS)
+        assertNull(ReflectionHelpers.getField<Job?>(manager, "finishWatchdogJob"))
+        feed.complete()
+        looper.idle()
+        assertNotNull(ReflectionHelpers.getField<Job?>(manager, "finishWatchdogJob"))
+    }
+
     @Test fun repeatedFinishOnlyEndsTheStreamOnce() {
         beginFinish()
         manager.finish(service)
@@ -132,7 +146,7 @@ class VoiceFinishIntegrationTest {
         shadowOf(Looper.getMainLooper()).idle()
         assertFalse(manager.canFinishToolbarVoice)
         assertEquals(R.string.voice_status_recognizing, manager.toolbarVoiceStatusRes)
-        assertTrue(queue.isClosedForSend)
+        assertTrue(packets.tryReceive().isClosed)
         assertEquals(0, original.ends)
         feed.complete()
         shadowOf(Looper.getMainLooper()).idle()
@@ -147,7 +161,7 @@ class VoiceFinishIntegrationTest {
         ReflectionHelpers.setField(manager, "voiceHoldPress", press)
         ReflectionHelpers.setField(manager, "activeProvider", OfflineVoiceInputBackend)
         ReflectionHelpers.setField(manager, "sessionReady", false)
-        ReflectionHelpers.setField(manager, "preRollActive", true)
+        assertTrue(queue.offer(byteArrayOf(42), 0, 1, 100L))
         manager.finishToolbarVoiceInput(service)
         manager.endVoiceHold(service, Any(), cancelled = false)
         assertFalse(ReflectionHelpers.getField<Boolean>(manager, "finishing"))
@@ -161,8 +175,8 @@ class VoiceFinishIntegrationTest {
         assertFalse(ReflectionHelpers.getField<Boolean>(capture, "running"))
         assertTrue(ReflectionHelpers.getField<Boolean>(manager, "finishing"))
         assertNull(ReflectionHelpers.getField<Any?>(manager, "voiceHoldPress"))
-        assertTrue(ReflectionHelpers.getField<Boolean>(manager, "preRollActive"))
-        assertFalse(queue.isClosedForSend)
+        assertEquals(100L, packets.tryReceive().getOrThrow().ptsMs)
+        assertTrue(packets.tryReceive().isClosed)
         assertNull(ReflectionHelpers.getField<Job?>(manager, "finishWatchdogJob"))
     }
 
@@ -172,7 +186,7 @@ class VoiceFinishIntegrationTest {
         manager.endVoiceHold(service, press, cancelled = true)
         shadowOf(Looper.getMainLooper()).idle()
         assertFalse(manager.isActive())
-        assertTrue(queue.isClosedForSend)
+        assertTrue(packets.tryReceive().isClosed)
         assertEquals(0, original.ends)
         assertNull(ReflectionHelpers.getField<Any?>(manager, "voiceHoldPress"))
     }
@@ -195,11 +209,11 @@ class VoiceFinishIntegrationTest {
         val looper = shadowOf(Looper.getMainLooper())
         looper.idleFor(259, TimeUnit.MILLISECONDS)
         assertTrue(ReflectionHelpers.getField<Boolean>(capture, "running"))
-        assertFalse(queue.isClosedForSend)
+        assertFalse(packets.tryReceive().isClosed)
 
         looper.idleFor(1, TimeUnit.MILLISECONDS)
         assertFalse(ReflectionHelpers.getField<Boolean>(capture, "running"))
-        assertTrue(queue.isClosedForSend)
+        assertTrue(packets.tryReceive().isClosed)
         assertNull(ReflectionHelpers.getField<Job?>(manager, "offlineHoldTailJob"))
     }
 
@@ -224,11 +238,19 @@ class VoiceFinishIntegrationTest {
         assertFalse(ReflectionHelpers.getField<Boolean>(manager, "finishing"))
     }
 
+    @Test fun showingTheSameEditorTwiceDoesNotRestartPendingWarmup() {
+        service.prepareVoiceInput()
+        val first = ReflectionHelpers.getField<Job>(service, "voiceWarmup")
+        service.prepareVoiceInput()
+        assertSame(first, ReflectionHelpers.getField<Job>(service, "voiceWarmup"))
+        assertTrue(first.isActive)
+    }
+
     @Test fun hidingKeyboardCancelsPendingWarmupAndStopsCaptureEvenBeforeReady() {
         val capture = attachRunningCapture()
         ReflectionHelpers.setField(manager, "sessionReady", false)
         ReflectionHelpers.setField(manager, "voiceHoldPress", Any())
-        ReflectionHelpers.callInstanceMethod<Unit>(service, "prepareVoiceInput")
+        service.prepareVoiceInput()
         val job = ReflectionHelpers.getField<Job>(service, "voiceWarmup")
         ReflectionHelpers.callInstanceMethod<Unit>(service, "finishVoiceInput")
         ReflectionHelpers.callInstanceMethod<Unit>(service, "finishVoiceInput")

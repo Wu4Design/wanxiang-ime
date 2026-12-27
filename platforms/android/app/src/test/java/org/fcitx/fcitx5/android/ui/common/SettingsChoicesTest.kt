@@ -20,7 +20,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], qualifiers = "zh-rCN-w360dp-h640dp-mdpi",
+@Config(sdk = [Config.OLDEST_SDK], qualifiers = "zh-rCN-w360dp-h640dp-mdpi",
     application = FcitxApplication::class, shadows = [EditorApplicationShadow::class])
 class SettingsChoicesTest {
     class Host : SettingsUiActivity()

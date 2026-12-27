@@ -17,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.fcitx.fcitx5.android.R
@@ -31,6 +32,9 @@ import java.util.concurrent.atomic.AtomicReference
 /** Native recognizer and streams are owned by one worker. The IME owns recording and its PCM queue. */
 internal object OfflineVoiceInputBackend : VoiceInputBackend {
     const val ID = "offline:x-asr"
+    // Native initialization can outlast a remote service bind on slow devices.
+    // This also bounds the PCM retained while loading (under 1 MiB at 16 kHz mono).
+    const val READY_TIMEOUT_MS = 30_000L
     const val UTTERANCE_LIMIT_MS = 30_000L
     private const val IDLE_RELEASE_MS = 60_000L
     private const val STREAM_TAIL_PADDING_MS = 960
@@ -68,12 +72,45 @@ internal object OfflineVoiceInputBackend : VoiceInputBackend {
         var receivedAudio = false
     }
 
-    /** Run on the same serial worker as startSession/removeModel. Never open a stream or recorder. */
+    /** Load once on the recognizer worker. A real recording takes priority over optional warmup. */
     suspend fun prewarm() = withContext(worker) {
         if (current.get() != null) return@withContext
-        recognizerFor(OfflineVoiceModel.selected())
-        // If the keyboard closed during loading, the idle timer still owns the native allocation.
-        releaseWhenIdle()
+        val mode = OfflineVoiceModel.selected()
+        val cold = recognizer?.mode != mode
+        try {
+            val engine = recognizerFor(mode) ?: return@withContext
+            if (cold && isActive && current.get() == null) {
+                // Exercise lazy native initialization on a disposable stream, never the user's stream.
+                prime(engine) { isActive && current.get() == null }
+            }
+        } finally {
+            // Native loading may complete after the keyboard has been hidden.
+            releaseWhenIdle()
+        }
+    }
+
+    private inline fun prime(engine: Recognizer, stillIdle: () -> Boolean) {
+        when (engine) {
+            is Recognizer.Streaming -> {
+                val stream = engine.engine.createStream()
+                try {
+                    stream.acceptWaveform(tailPadding, SAMPLE_RATE)
+                    stream.inputFinished()
+                    if (stillIdle() && engine.engine.isReady(stream)) engine.engine.decode(stream)
+                } finally {
+                    stream.release()
+                }
+            }
+            is Recognizer.Utterance -> {
+                val stream = engine.engine.createStream()
+                try {
+                    stream.acceptWaveform(tailPadding, SAMPLE_RATE)
+                    if (stillIdle()) engine.engine.decode(stream)
+                } finally {
+                    stream.release()
+                }
+            }
+        }
     }
 
     override fun startSession(callback: VoiceInputEvents) = startSession(OfflineVoiceModel.selected(), callback)
@@ -279,6 +316,8 @@ internal object OfflineVoiceInputBackend : VoiceInputBackend {
             OfflineVoiceMode.STREAMING -> Recognizer.Streaming(OnlineRecognizer(
                 config = OnlineRecognizerConfig(
                     modelConfig = OnlineModelConfig(
+                        // X-ASR's streaming encoder is Zipformer2. Skip Sherpa's extra ONNX probe session.
+                        modelType = "zipformer2",
                         transducer = OnlineTransducerModelConfig(encoder = encoder, decoder = decoder, joiner = joiner),
                         tokens = tokens,
                         numThreads = 2,
@@ -291,6 +330,8 @@ internal object OfflineVoiceInputBackend : VoiceInputBackend {
             OfflineVoiceMode.UTTERANCE -> Recognizer.Utterance(OfflineRecognizer(
                 config = OfflineRecognizerConfig(
                     modelConfig = OfflineModelConfig(
+                        // The offline factory dispatches by recognizer family, not encoder architecture.
+                        modelType = "transducer",
                         transducer = OfflineTransducerModelConfig(encoder = encoder, decoder = decoder, joiner = joiner),
                         tokens = tokens,
                         numThreads = 2,

@@ -46,7 +46,7 @@ import org.robolectric.annotation.Config
  * 底栏是横向；网格 recycler 两者都是 `GridLayoutManager`，不参与判定。
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], application = FcitxApplication::class, shadows = [EditorApplicationShadow::class])
+@Config(sdk = [Config.OLDEST_SDK], application = FcitxApplication::class, shadows = [EditorApplicationShadow::class])
 class SymbolPanelStyleTest {
 
     private fun panel(activity: Activity) = SymbolPanelUi(

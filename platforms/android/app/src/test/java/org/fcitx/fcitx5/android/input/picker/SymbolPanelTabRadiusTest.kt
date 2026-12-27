@@ -46,7 +46,7 @@ import splitties.dimensions.dp
  * 不依赖 Robolectric 里 RecyclerView 是否完成过布局。
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], application = FcitxApplication::class, shadows = [EditorApplicationShadow::class])
+@Config(sdk = [Config.OLDEST_SDK], application = FcitxApplication::class, shadows = [EditorApplicationShadow::class])
 class SymbolPanelTabRadiusTest {
 
     private fun panel(activity: Activity) = SymbolPanelUi(

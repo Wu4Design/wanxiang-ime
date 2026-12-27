@@ -115,7 +115,8 @@ class KeyboardGroupFragment : ManagedPreferenceFragment(AppPrefs.getInstance().k
         if (group == GROUP_VOICE) {
             val service = addTool(screen, VOICE_SERVICE_KEY, R.string.voice_service_title,
                 R.string.offline_voice_model_title, ::chooseVoiceService)
-            findPreference<Preference>(OfflineVoiceMode.PREFERENCE_KEY)?.let { mode ->
+            // The fragment attaches this screen after onPreferenceUiCreated returns.
+            screen.findPreference<Preference>(OfflineVoiceMode.PREFERENCE_KEY)?.let { mode ->
                 val nextOrder = service.order
                 service.order = mode.order
                 mode.order = nextOrder

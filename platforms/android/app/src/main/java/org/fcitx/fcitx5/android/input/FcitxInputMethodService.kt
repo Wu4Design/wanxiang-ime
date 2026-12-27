@@ -177,8 +177,10 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     private var voiceWarmup: Job? = null
 
-    private fun prepareVoiceInput() {
-        voiceWarmup?.cancel()
+    internal fun prepareVoiceInput() {
+        // onWindowShown and onStartInputView often belong to the same editor.
+        // Changing editors already cancels pending work in endEditorWork().
+        if (voiceWarmup?.isActive == true) return
         val editor = editorSession.capture() ?: return
         voiceWarmup = lifecycleScope.launch {
             // Let the first keyboard frames draw. Ignore transient focus changes and hidden windows.
@@ -2533,7 +2535,6 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     @SuppressLint("RestrictedApi")
-    @RequiresApi(Build.VERSION_CODES.R)
     override fun onCreateInlineSuggestionsRequest(uiExtras: Bundle): InlineSuggestionsRequest? {
         // ignore inline suggestion when disabled by user || using physical keyboard with floating candidates view
         if (!inlineSuggestions || !inputDeviceManager.isVirtualKeyboard) return null
@@ -2590,7 +2591,6 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             .build()
     }
 
-    @RequiresApi(Build.VERSION_CODES.R)
     override fun onInlineSuggestionsResponse(response: InlineSuggestionsResponse): Boolean {
         if (!inlineSuggestions || !inputDeviceManager.isVirtualKeyboard) return false
         return inputView?.handleInlineSuggestions(response) == true

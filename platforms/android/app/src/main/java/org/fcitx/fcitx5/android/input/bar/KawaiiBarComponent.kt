@@ -6,7 +6,6 @@ package org.fcitx.fcitx5.android.input.bar
 
 import android.content.Context
 import android.graphics.Color
-import android.os.Build
 import android.util.Log
 import android.util.Size
 import android.view.KeyEvent
@@ -20,7 +19,6 @@ import android.widget.Toast
 import android.widget.ViewAnimator
 import android.widget.inline.InlineContentView
 import androidx.annotation.Keep
-import androidx.annotation.RequiresApi
 import androidx.lifecycle.lifecycleScope
 import java.io.File
 import kotlinx.coroutines.Job
@@ -300,9 +298,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     private fun dismissInlineSuggestions() {
         isInlineSuggestionDismissed = true
         isInlineSuggestionPresent = false
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            idleUi.inlineSuggestionsBar.clear()
-        }
+        idleUi.inlineSuggestionsBar.clear()
         evalIdleUiState(fromUser = true)
     }
 
@@ -910,9 +906,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         isInlineSuggestionPresent = false
         isInlineSuggestionDismissed = false
         numberRowState = NumberRowState.Auto
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            idleUi.inlineSuggestionsBar.clear()
-        }
+        idleUi.inlineSuggestionsBar.clear()
         evalIdleUiState()
     }
 
@@ -981,7 +975,6 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         Executor { it.run() }
     }
 
-    @RequiresApi(Build.VERSION_CODES.R)
     fun handleInlineSuggestions(response: InlineSuggestionsResponse): Boolean {
         if (isInlineSuggestionDismissed) {
             // 用户已经退出建议：继续保持工具栏，不再用新建议占回中间区域。
@@ -1028,7 +1021,6 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         return true
     }
 
-    @RequiresApi(Build.VERSION_CODES.R)
     private suspend fun inflateInlineContentView(suggestion: InlineSuggestion): InlineContentView? {
         return suspendCancellableCoroutine { c ->
             // callback view might be null

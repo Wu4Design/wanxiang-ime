@@ -25,7 +25,7 @@ import java.io.File
 import java.io.RandomAccessFile
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], application = FcitxApplication::class, shadows = [EditorApplicationShadow::class])
+@Config(sdk = [Config.OLDEST_SDK], application = FcitxApplication::class, shadows = [EditorApplicationShadow::class])
 class VoiceInputDialogsTest {
     private class HostActivity : SettingsUiActivity()
     private lateinit var controller: ActivityController<HostActivity>

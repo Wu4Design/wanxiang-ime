@@ -83,7 +83,9 @@ internal object OfflineVoiceModelDialog {
 
     private fun onModelInstalled(context: Context) {
         Toast.makeText(context, R.string.offline_voice_download_done, Toast.LENGTH_SHORT).show()
-        VoiceInputPermissionActivity.requestIfNeeded(context)
+        if (!VoiceInputPermissionActivity.requestIfNeeded(context) && context is FcitxInputMethodService) {
+            context.prepareVoiceInput()
+        }
     }
 
     private fun showDownload(

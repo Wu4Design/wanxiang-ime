@@ -168,8 +168,6 @@
     <string name="addon_dir_profile_use_external_path">使用外部路徑</string>
     <string name="addon_dir_profile_all_files_permission_required">請先授予「所有檔案存取」權限</string>
     <string name="addon_dir_profile_external_dir_invalid">無法使用所選的目錄</string>
-    <string name="addon_dir_profile_storage_permission_required">請先授予儲存空間存取權限</string>
-    <string name="addon_dir_profile_android10_unsupported">Android 10 不支援外部 Rime 目錄，請使用應用程式資料目錄。Android 11 以上可使用此功能。</string>
     <string name="addon_dir_profile_open_failed">無法開啟目前的 Rime 目錄，請檢查目錄路徑和儲存空間存取權限。</string>
     <string name="reset">重設</string>
     <string name="reload_config">重新部署</string>
@@ -453,7 +451,6 @@
     <string name="clear_clp_db_confirm">要清空剪貼簿資料庫嗎？置頂項目和收藏夾也會刪除。</string>
     <string name="expand_keypress_area">將按鍵範圍擴展至邊緣</string>
     <string name="update_table">更新碼表</string>
-    <string name="update_storage_permission_denied">儲存權限遭拒</string>
     <string name="update_invalid_download_url">無效的下載連結。</string>
     <string name="table_dict_replace_message">碼表字典 \"%1$s\" 已存在。您可以匯入新字典並覆蓋原字典。</string>
     <string name="_cannot_be_empty">%1$s不能為空</string>

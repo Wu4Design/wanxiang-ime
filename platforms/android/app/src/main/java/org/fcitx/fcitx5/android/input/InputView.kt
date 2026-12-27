@@ -1771,19 +1771,12 @@ class InputView(
                     ContinuousCornerGeometry.clampRadius(topRadius, width.toFloat(), height.toFloat())
                 )
             } else {
-                // 上下圆角不同：只有路径能表达。API 分级（30+ 用 setPath、更低退化成
-                // 四角同半径的圆角矩形）统一收在 applyCardOutline 里，别在这里再判一次——
-                // setPath 是 API 30 才加入的方法（守卫写成 >= Q 会让 Android 10 抛
-                // NoSuchMethodError），而旧系统唯一可用的 setConvexPath 在 R 之前会真的
-                // 校验凸性、把卡片路径误判成凹的并抛 IllegalArgumentException。
-                cardOutlinePath.reset()
+                // 上下圆角半径不同时，按卡片路径裁剪。
                 cardOutlineBounds.set(0f, 0f, width.toFloat(), height.toFloat())
                 ContinuousCornerGeometry.addCardPath(
                     cardOutlinePath, cardOutlineBounds, topRadius, bottomRadius
                 )
-                ContinuousCornerGeometry.applyCardOutline(
-                    outline, width, height, topRadius, bottomRadius, cardOutlinePath
-                )
+                outline.setPath(cardOutlinePath)
             }
         }
     }
@@ -3141,11 +3134,7 @@ class InputView(
                 DisplayMetrics -> resources.displayMetrics.heightPixels
                 RealSize -> Point().also {
                     @Suppress("DEPRECATION")
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                        context.display
-                    } else {
-                        context.windowManager.defaultDisplay
-                    }.getRealSize(it)
+                    context.display.getRealSize(it)
                 }.y
             }
             val percent = resolveEffectiveKeyboardHeightPercent()
@@ -3922,7 +3911,6 @@ class InputView(
         syncKeyboardBoundsAfterLayout()
     }
 
-    @RequiresApi(Build.VERSION_CODES.R)
     fun handleInlineSuggestions(response: InlineSuggestionsResponse): Boolean {
         return kawaiiBar.handleInlineSuggestions(response)
     }

@@ -8,7 +8,7 @@
 
 | 平台 | 系统要求 | 正式发行架构 | 源码 |
 | --- | --- | --- | --- |
-| Android | Android 9 及以上 | arm64-v8a、x86_64 | [Android](platforms/android/) |
+| Android | Android 11 及以上 | arm64-v8a、x86_64 | [Android](platforms/android/) |
 | Windows | Windows 10 / 11 | x86、x64 | [Windows](platforms/windows/) |
 | Linux | Fcitx5 5.1.22 及以上 | x86_64（CI 测试包） | [Linux](platforms/linux/) |
 
